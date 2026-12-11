@@ -1312,7 +1312,33 @@ function recWebmFixDuration(buf, durationMs) {
     return null;
   } catch (e) { return null; }
 }
+// Android app (MahvarehAndroid bridge): write the file straight into
+// the phone gallery in base64 pieces; WebView can't download blob: URLs.
+function recSaveViaAndroid(blob, name) {
+  const br = window.MahvarehAndroid;
+  const id = br.begin(name, blob.type || 'video/mp4');
+  if (!id) return Promise.reject(new Error('begin failed'));
+  const STEP = 768 * 1024; // multiple of 3 so base64 pieces join cleanly
+  let off = 0;
+  const next = () => {
+    if (off >= blob.size) { br.finish(id); return Promise.resolve(); }
+    const piece = blob.slice(off, Math.min(off + STEP, blob.size));
+    off += STEP;
+    return piece.arrayBuffer().then((ab) => {
+      const u8 = new Uint8Array(ab);
+      let bin = '';
+      for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+      if (!br.append(id, btoa(bin))) throw new Error('append failed');
+      return next();
+    });
+  };
+  return next().catch((e) => { try { br.abort(id); } catch (e2) { /* ignore */ } throw e; });
+}
 function recSaveBlob(blob, name) {
+  if (window.MahvarehAndroid && typeof window.MahvarehAndroid.begin === 'function') {
+    recSaveViaAndroid(blob, name).catch(() => { try { setStatus(S('recFail'), true); } catch (e) { /* ignore */ } });
+    return;
+  }
   try {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
