@@ -116,6 +116,14 @@ const I18N = {
     sleepDone: 'تایمر خواب تموم شد — پخش متوقف شد.',
     shareLabel: 'اشتراک‌گذاری',
     linkCopied: 'لینک کانال کپی شد.',
+    recLabel: 'ضبط',
+    recStop: 'توقف ضبط',
+    recRecording: 'در حال ضبط',
+    recSaved: 'ضبط ذخیره شد.',
+    recFail: 'ضبط ممکن نشد — این مرورگر یا این شبکه ضبط رو پشتیبانی نمی‌کنه.',
+    recNotSupported: 'ضبط تو این مرورگر پشتیبانی نمی‌شه.',
+    recNoChannel: 'اول یه شبکه رو پخش کن، بعد ضبط رو بزن.',
+    recStoppedNewChannel: 'ضبط متوقف شد چون کانال عوض شد — بخش ضبط‌شده دانلود شد.',
     radioLabel: '📻 رادیو',
     epgNow: 'الان',
     epgNext: 'بعدی',
@@ -162,6 +170,14 @@ const I18N = {
     sleepDone: 'Sleep timer finished — playback stopped.',
     shareLabel: 'Share',
     linkCopied: 'Channel link copied.',
+    recLabel: 'Record',
+    recStop: 'Stop recording',
+    recRecording: 'Recording',
+    recSaved: 'Recording saved.',
+    recFail: 'Recording failed — this browser or channel does not support recording.',
+    recNotSupported: 'Recording is not supported in this browser.',
+    recNoChannel: 'Play a channel first, then tap Record.',
+    recStoppedNewChannel: 'Recording stopped because the channel changed — the recorded part was downloaded.',
     radioLabel: '📻 Radio',
     epgNow: 'Now',
     epgNext: 'Next',
@@ -208,6 +224,14 @@ const I18N = {
     sleepDone: '睡眠定时结束——已停止播放。',
     shareLabel: '分享',
     linkCopied: '频道链接已复制。',
+    recLabel: '录制',
+    recStop: '停止录制',
+    recRecording: '正在录制',
+    recSaved: '录制已保存。',
+    recFail: '无法录制——此浏览器或频道不支持录制。',
+    recNotSupported: '此浏览器不支持录制。',
+    recNoChannel: '请先播放一个频道，再点击录制。',
+    recStoppedNewChannel: '频道已切换，录制停止——已录制的部分已下载。',
     radioLabel: '📻 广播',
     epgNow: '正在播出',
     epgNext: '接下来',
@@ -254,6 +278,14 @@ const I18N = {
     sleepDone: 'انتهى مؤقت النوم — توقف التشغيل.',
     shareLabel: 'مشاركة',
     linkCopied: 'تم نسخ رابط القناة.',
+    recLabel: 'تسجيل',
+    recStop: 'إيقاف التسجيل',
+    recRecording: 'جارٍ التسجيل',
+    recSaved: 'تم حفظ التسجيل.',
+    recFail: 'تعذّر التسجيل — هذا المتصفح أو هذه القناة لا يدعم التسجيل.',
+    recNotSupported: 'التسجيل غير مدعوم في هذا المتصفح.',
+    recNoChannel: 'شغّل قناة أولاً، ثم اضغط «تسجيل».',
+    recStoppedNewChannel: 'توقف التسجيل لأن القناة تغيّرت — تم تنزيل الجزء المسجّل.',
     radioLabel: '📻 راديو',
     epgNow: 'الآن',
     epgNext: 'التالي',
@@ -300,6 +332,14 @@ const I18N = {
     sleepDone: 'Таймер сна завершён — воспроизведение остановлено.',
     shareLabel: 'Поделиться',
     linkCopied: 'Ссылка на канал скопирована.',
+    recLabel: 'Запись',
+    recStop: 'Остановить запись',
+    recRecording: 'Идёт запись',
+    recSaved: 'Запись сохранена.',
+    recFail: 'Запись не удалась — этот браузер или канал не поддерживает запись.',
+    recNotSupported: 'Запись не поддерживается в этом браузере.',
+    recNoChannel: 'Сначала запустите канал, затем нажмите «Запись».',
+    recStoppedNewChannel: 'Запись остановлена: канал сменился — записанная часть скачана.',
     radioLabel: '📻 Радио',
     epgNow: 'Сейчас',
     epgNext: 'Далее',
@@ -371,6 +411,7 @@ const audioBtn = document.getElementById('audioBtn');
 const pipBtn = document.getElementById('pipBtn');
 const sleepBtn = document.getElementById('sleepBtn');
 const shareBtn = document.getElementById('shareBtn');
+const recBtn = document.getElementById('recBtn');
 const audioOverlay = document.getElementById('audioOverlay');
 const audioLogo = document.getElementById('audioLogo');
 const audioName = document.getElementById('audioName');
@@ -677,6 +718,7 @@ function applyLang(l) {
   if (audioBtn) { audioBtn.textContent = '🎧 ' + S('audioOnly'); audioBtn.setAttribute('aria-label', S('audioOnly')); }
   if (pipBtn) pipBtn.setAttribute('aria-label', S('pipLabel'));
   if (shareBtn) { shareBtn.textContent = '↗ ' + S('shareLabel'); shareBtn.setAttribute('aria-label', S('shareLabel')); }
+  if (recBtn) updateRecBtn();
   if (continueTitleEl) continueTitleEl.textContent = S('continueTitle');
   updateSleepBtn();
   searchEl.placeholder = S('searchPh');
@@ -947,6 +989,7 @@ function cycleSleep() {
   sleepTicker = setInterval(updateSleepBtn, 1000);
   sleepTimer = setTimeout(() => {
     clearSleep();
+    if (recRecorder) stopRecording('change');
     resetPlayer();
     idleOverlay.hidden = false;
     fsBtn.hidden = true;
@@ -1021,6 +1064,162 @@ async function shareCurrentChannel() {
   }
 }
 if (shareBtn) shareBtn.addEventListener('click', shareCurrentChannel);
+
+// --- Recording the playing channel ---
+// Records whatever is playing in <video> via video.captureStream()
+// + MediaRecorder — so it works for HLS (hls.js) and direct streams
+// alike, with no server and no new dependency. The file is .webm
+// (or .mp4 where the browser only offers that) and is downloaded
+// when recording stops. Long recordings are split into parts
+// (~250 MB or 15 min per part) so a long session does not grow one
+// huge in-memory blob. Recording stops automatically when the
+// channel changes, the quality changes, the sleep timer fires, the
+// video errors, or a capture track ends. The tab must stay open and
+// the channel must keep playing — closing the tab ends the recording.
+// Known limits: iOS Safari / native-HLS streams and some no-CORS
+// channels may record silence/black or refuse to start; in that case
+// the user gets a clear status message and playback is untouched.
+const REC_MIME_CANDIDATES = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
+const REC_PART_MAX_BYTES = 250 * 1024 * 1024;
+const REC_PART_MAX_MS = 15 * 60 * 1000;
+const REC_TIMESLICE_MS = 5000;
+let recRecorder = null;
+let recStream = null;
+let recChunks = [];
+let recBytes = 0;
+let recPart = 0;
+let recStartedAt = 0;
+let recPartStartedAt = 0;
+let recTimer = null;
+let recChannel = null;
+let recMime = '';
+let recExt = 'webm';
+let recStopReason = '';
+
+function recSupported() {
+  return typeof MediaRecorder !== 'undefined'
+    && (typeof video.captureStream === 'function' || typeof video.mozCaptureStream === 'function');
+}
+function recFmtSize(bytes) { return (bytes / 1048576).toFixed(1) + ' MB'; }
+function recFmtTime(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+function recFileBase() {
+  const raw = (recChannel && recChannel.name ? recChannel.name : 'channel');
+  const name = raw.replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'channel';
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return name + '-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes());
+}
+function updateRecBtn() {
+  if (!recBtn) return;
+  if (recRecorder) {
+    recBtn.textContent = '● ' + recFmtTime(Date.now() - recStartedAt) + ' · ' + recFmtSize(recBytes);
+    recBtn.setAttribute('aria-label', S('recStop'));
+    recBtn.classList.add('on');
+    recBtn.classList.add('rec-on');
+  } else {
+    recBtn.textContent = '● ' + S('recLabel');
+    recBtn.setAttribute('aria-label', S('recLabel'));
+    recBtn.classList.remove('on');
+    recBtn.classList.remove('rec-on');
+  }
+}
+function recDownloadPart() {
+  if (!recChunks.length) return;
+  const part = recPart;
+  try {
+    const blob = new Blob(recChunks, { type: recMime || 'video/webm' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = recFileBase() + '-part' + part + '.' + recExt;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) { /* already revoked */ } }, 5000);
+  } catch (e) { /* download failed — recording itself already ended */ }
+  recChunks = [];
+  recBytes = 0;
+}
+function recFinishStop() {
+  // Runs from MediaRecorder.onstop (after the final chunk arrives).
+  recDownloadPart();
+  recStream = null;
+  recChannel = null;
+  const reason = recStopReason;
+  recStopReason = '';
+  updateRecBtn();
+  if (reason === 'change') setStatus(S('recStoppedNewChannel'));
+  else if (reason === 'stop') setStatus(S('recSaved'));
+  else if (reason === 'error') setStatus(S('recFail'), true);
+}
+function stopRecording(reason) {
+  if (!recRecorder) return;
+  const r = recRecorder;
+  recRecorder = null;
+  recStopReason = reason || 'stop';
+  if (recTimer) { clearInterval(recTimer); recTimer = null; }
+  try {
+    if (r.state === 'inactive') { recFinishStop(); return; }
+    r.stop();
+  } catch (e) { recFinishStop(); }
+}
+function startRecording() {
+  if (recRecorder) { stopRecording('stop'); return; }
+  if (!currentChannel || video.paused) { setStatus(S('recNoChannel'), true); return; }
+  if (!recSupported()) { setStatus(S('recNotSupported'), true); return; }
+  let stream = null;
+  try { stream = video.captureStream ? video.captureStream() : video.mozCaptureStream(); } catch (e) { stream = null; }
+  if (!stream || !stream.getTracks || stream.getTracks().length === 0) { setStatus(S('recFail'), true); return; }
+  let mime = '';
+  try {
+    for (const m of REC_MIME_CANDIDATES) {
+      if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) { mime = m; break; }
+    }
+  } catch (e) { mime = ''; }
+  let recorder = null;
+  try { recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); } catch (e) { setStatus(S('recFail'), true); return; }
+  recMime = recorder.mimeType || mime || 'video/webm';
+  recExt = recMime.indexOf('video/mp4') === 0 ? 'mp4' : 'webm';
+  recStream = stream;
+  recChannel = currentChannel;
+  recChunks = [];
+  recBytes = 0;
+  recPart = 1;
+  recStartedAt = Date.now();
+  recPartStartedAt = recStartedAt;
+  recorder.ondataavailable = (e) => {
+    if (e && e.data && e.data.size) {
+      recChunks.push(e.data);
+      recBytes += e.data.size;
+      if (recBytes >= REC_PART_MAX_BYTES || Date.now() - recPartStartedAt >= REC_PART_MAX_MS) {
+        recDownloadPart();
+        recPart += 1;
+        recPartStartedAt = Date.now();
+      }
+    }
+    updateRecBtn();
+  };
+  recorder.onerror = () => { if (recRecorder) stopRecording('error'); };
+  recorder.onstop = () => { recFinishStop(); };
+  stream.getTracks().forEach((t) => {
+    try { t.onended = () => { if (recRecorder) stopRecording('error'); }; } catch (e) { /* track has no onended */ }
+  });
+  try { recorder.start(REC_TIMESLICE_MS); } catch (e) { setStatus(S('recFail'), true); return; }
+  recRecorder = recorder;
+  recTimer = setInterval(updateRecBtn, 1000);
+  updateRecBtn();
+  setStatus(S('recRecording') + ' — ' + (recChannel ? recChannel.name : ''));
+}
+if (recBtn) recBtn.addEventListener('click', () => {
+  if (recRecorder) stopRecording('stop');
+  else startRecording();
+});
+window.addEventListener('beforeunload', (e) => {
+  if (recRecorder) { e.preventDefault(); e.returnValue = ''; }
+});
 
 let deepLinkChannel = null;
 try {
@@ -1445,6 +1644,8 @@ function loadStream(url, seq) {
 
 function cycleQuality() {
   if (qualityLevels.length <= 1 || !currentChannel) return;
+  // Changing the stream variant ends any in-progress recording.
+  if (recRecorder) stopRecording('change');
   if (audioOnly) { audioOnly = false; audioSwitchedStream = false; hideAudioOverlay(); if (audioBtn) audioBtn.classList.remove('on'); }
   qualitySel = (qualitySel + 1) % (qualityLevels.length + 1);
   updateQualityBtn();
@@ -1459,6 +1660,8 @@ function cycleQuality() {
 
 function play(c, keepTried) {
   const seq = ++playSeq;
+  // A new channel ends any in-progress recording (its part is downloaded).
+  if (recRecorder) stopRecording('change');
   currentChannel = c;
   // Fresh tap on a channel starts a new attempt set; «منبع دیگه»
   // keeps the tried list so it never replays a dead stream.
@@ -1491,6 +1694,7 @@ function play(c, keepTried) {
   // previous stream must not blank the current one.
   const fail = (msg) => {
     if (seq !== playSeq) return;
+    if (recRecorder) stopRecording('error');
     if (pseudoFs) exitPseudoFullscreen();
     hideAudioOverlay();
     idleOverlay.hidden = false;
