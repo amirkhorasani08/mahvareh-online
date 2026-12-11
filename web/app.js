@@ -1225,19 +1225,121 @@ function updateRecBtn() {
     recBtn.classList.remove('rec-on');
   }
 }
-function recDownloadPart() {
-  if (!recChunks.length) return;
-  const part = recPart;
+// v8: MediaRecorder writes WebM with no Duration in its header
+// (it streams, so it can't know the length up front). Phone galleries
+// read that as 00:00 and close the video at once. Before saving, add
+// the real duration to the WebM Info element. Any parse problem
+// returns null and the original file is saved unchanged.
+function recWebmReadVint(u8, pos, keepMarker) {
+  const b = u8[pos];
+  if (b === undefined) return null;
+  let len = 1, mask = 0x80;
+  while (len <= 8 && !(b & mask)) { len++; mask >>= 1; }
+  if (len > 8 || pos + len > u8.length) return null;
+  let val = keepMarker ? b : (b & (mask - 1));
+  let allOnes = (b & (mask - 1)) === (mask - 1);
+  for (let i = 1; i < len; i++) {
+    val = val * 256 + u8[pos + i];
+    if (u8[pos + i] !== 0xff) allOnes = false;
+  }
+  return { len, val, unknown: !keepMarker && allOnes };
+}
+function recWebmFixDuration(buf, durationMs) {
   try {
-    const blob = new Blob(recChunks, { type: recMime || 'video/webm' });
+    const u8 = new Uint8Array(buf);
+    let p = 0;
+    const ebml = recWebmReadVint(u8, p, true);
+    if (!ebml || ebml.val !== 0x1A45DFA3) return null;
+    p += ebml.len;
+    const ebmlSize = recWebmReadVint(u8, p, false);
+    if (!ebmlSize) return null;
+    p += ebmlSize.len + ebmlSize.val;
+    const seg = recWebmReadVint(u8, p, true);
+    if (!seg || seg.val !== 0x18538067) return null;
+    p += seg.len;
+    const segSize = recWebmReadVint(u8, p, false);
+    if (!segSize) return null;
+    p += segSize.len;
+    // Walk the Segment's children until Info.
+    for (let guard = 0; guard < 16 && p < u8.length; guard++) {
+      const idStart = p;
+      const id = recWebmReadVint(u8, p, true);
+      if (!id) return null;
+      p += id.len;
+      const sz = recWebmReadVint(u8, p, false);
+      if (!sz || sz.unknown) return null;
+      p += sz.len;
+      const bodyStart = p, bodyEnd = p + sz.val;
+      if (bodyEnd > u8.length) return null;
+      if (id.val === 0x1F43B675) return null; // reached a Cluster: no Info
+      if (id.val !== 0x1549A966) { p = bodyEnd; continue; }
+      // Inside Info: find TimecodeScale and Duration.
+      let scale = 1000000, q = bodyStart, durPos = -1, durLen = 0;
+      while (q < bodyEnd) {
+        const cid = recWebmReadVint(u8, q, true); if (!cid) return null;
+        const csz = recWebmReadVint(u8, q + cid.len, false); if (!csz) return null;
+        const cb = q + cid.len + csz.len;
+        if (cid.val === 0x2AD7B1) { let v = 0; for (let i = 0; i < csz.val; i++) v = v * 256 + u8[cb + i]; if (v > 0) scale = v; }
+        if (cid.val === 0x4489) { durPos = cb; durLen = csz.val; }
+        q = cb + csz.val;
+      }
+      const dur = durationMs * 1e6 / scale;
+      if (durPos >= 0 && (durLen === 8 || durLen === 4)) {
+        const out = u8.slice(0);
+        const dv = new DataView(out.buffer);
+        if (durLen === 8) dv.setFloat64(durPos, dur); else dv.setFloat32(durPos, dur);
+        return out;
+      }
+      // No Duration: rebuild Info with an 8-byte float Duration added.
+      const newBodyLen = sz.val + 11;
+      const head = new Uint8Array(4 + 8);
+      head.set([0x15, 0x49, 0xA9, 0x66], 0);
+      head[4] = 0x01; // 8-byte size vint
+      let n = newBodyLen;
+      for (let i = 11; i >= 5; i--) { head[i] = n % 256; n = Math.floor(n / 256); }
+      const durEl = new Uint8Array(11);
+      durEl.set([0x44, 0x89, 0x88], 0);
+      new DataView(durEl.buffer).setFloat64(3, dur);
+      const out = new Uint8Array(idStart + head.length + sz.val + durEl.length + (u8.length - bodyEnd));
+      out.set(u8.subarray(0, idStart), 0);
+      let o = idStart;
+      out.set(head, o); o += head.length;
+      out.set(u8.subarray(bodyStart, bodyEnd), o); o += sz.val;
+      out.set(durEl, o); o += durEl.length;
+      out.set(u8.subarray(bodyEnd), o);
+      return out;
+    }
+    return null;
+  } catch (e) { return null; }
+}
+function recSaveBlob(blob, name) {
+  try {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = recFileBase() + '-part' + part + '.' + recExt;
+    a.download = name;
     document.body.appendChild(a);
     a.click();
     a.remove();
-    setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) { /* already revoked */ } }, 5000);
+    setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) { /* already revoked */ } }, 60000);
+  } catch (e) { /* download failed — recording itself already ended */ }
+}
+function recDownloadPart() {
+  if (!recChunks.length) return;
+  const part = recPart;
+  const name = recFileBase() + '-part' + part + '.' + recExt;
+  const mime = recMime || 'video/webm';
+  const durationMs = Math.max(0, Date.now() - (recPartStartedAt || Date.now()));
+  try {
+    const blob = new Blob(recChunks, { type: mime });
+    if (recExt === 'webm' && durationMs > 0 && typeof blob.arrayBuffer === 'function') {
+      blob.arrayBuffer().then((buf) => {
+        const fixed = recWebmFixDuration(buf, durationMs);
+        recSaveBlob(fixed ? new Blob([fixed], { type: mime }) : blob, name);
+      }).catch(() => recSaveBlob(blob, name));
+    } else {
+      recSaveBlob(blob, name);
+    }
   } catch (e) { /* download failed — recording itself already ended */ }
   recChunks = [];
   recBytes = 0;
