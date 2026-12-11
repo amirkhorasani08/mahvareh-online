@@ -1331,6 +1331,20 @@ function recDownloadPart() {
   const mime = recMime || 'video/webm';
   const durationMs = Math.max(0, Date.now() - (recPartStartedAt || Date.now()));
   try {
+    if (recExt === 'ts' && typeof window.recTsToMp4 === 'function') {
+      const parts = recChunks;
+      const tsName = name;
+      const mp4Name = name.replace(/\.ts$/, '.mp4');
+      setTimeout(() => {
+        let mp4 = null;
+        try { mp4 = window.recTsToMp4(parts); } catch (e) { mp4 = null; }
+        if (mp4 && mp4.length) recSaveBlob(new Blob([mp4], { type: 'video/mp4' }), mp4Name);
+        else recSaveBlob(new Blob(parts, { type: mime }), tsName);
+      }, 30);
+      recChunks = [];
+      recBytes = 0;
+      return;
+    }
     const blob = new Blob(recChunks, { type: mime });
     if (recExt === 'webm' && durationMs > 0 && typeof blob.arrayBuffer === 'function') {
       blob.arrayBuffer().then((buf) => {
@@ -1441,8 +1455,47 @@ function recFailOrSegmentFallback() {
   if (!recSupported()) setStatus(S('recNotSupported'), true);
   else setStatus(S('recFail'), true);
 }
+// v9: on Android/Chrome (hls.js playing an MPEG-TS stream) record the
+// broadcast's own fragments and save them as a standard MP4 (see
+// rec-mp4.js): original quality, plays and seeks in the phone gallery.
+// Browser WebM from MediaRecorder shows 00:00 / won't play in MIUI's
+// gallery. If the stream turns out to be fMP4 or encrypted, fall back
+// to MediaRecorder before anything was collected.
+let recSegFirst = false;
+function recMp4Capable() {
+  try {
+    return typeof window.recTsToMp4 === 'function' && !!window.Mp4Muxer
+      && typeof hls !== 'undefined' && !!hls && !preferNativeHls();
+  } catch (e) { return false; }
+}
+function recSegAbortToV1() {
+  recDetachFrag();
+  recSegActive = false;
+  recSegPolling = false;
+  recSegSeq++;
+  if (recSegTimer) { clearTimeout(recSegTimer); recSegTimer = null; }
+  recChunks = [];
+  recBytes = 0;
+  recChannel = null;
+  recSegFirst = false;
+  setTimeout(() => { if (!recIsActive()) startRecordingV1(); }, 0);
+}
 function startRecording() {
   if (recIsActive()) { stopRecording('stop'); return; }
+  if (!currentChannel || video.paused) { setStatus(S('recNoChannel'), true); return; }
+  const url = currentStreamUrl || (currentChannel && currentChannel.url) || '';
+  recSegFirst = false;
+  if (url.toLowerCase().includes('.m3u8') && recMp4Capable()) {
+    recSegFirst = true;
+    recSegTried = false;
+    recSuppressFinish = false;
+    startSegmentRecording(url);
+    return;
+  }
+  startRecordingV1();
+}
+function startRecordingV1() {
+  if (recIsActive()) return;
   if (!currentChannel || video.paused) { setStatus(S('recNoChannel'), true); return; }
   recV1GotData = false;
   recSegTried = false;
@@ -1461,7 +1514,7 @@ function startRecording() {
       recV1RetryTimer = setTimeout(() => {
         recV1RetryTimer = null;
         if (recIsActive() || currentChannel !== ch || !currentChannel || video.paused) return;
-        startRecording();
+        startRecordingV1();
       }, 1500);
       return;
     }
@@ -1877,8 +1930,10 @@ async function startSegmentRecording(url) {
         if (frag.type && frag.type !== 'main') return;
         const fragUrl = frag.url || '';
         // fMP4 (.m4s) and encrypted fragments cannot go in a .ts.
-        if (fragUrl && fragUrl.toLowerCase().indexOf('.m4s') !== -1) { recStopSegment('error'); return; }
-        if (frag.decryptdata && frag.decryptdata.uri) { recStopSegment('error'); return; }
+        if ((fragUrl && fragUrl.toLowerCase().indexOf('.m4s') !== -1) || (frag.decryptdata && frag.decryptdata.uri)) {
+          if (recSegFirst && !recChunks.length) { recSegAbortToV1(); return; }
+          recStopSegment('error'); return;
+        }
         const sn = (typeof frag.sn === 'number') ? frag.sn : null;
         if (sn !== null && sn <= recFragLastSn) return; // already collected / played
         // Skip fragments that finished playing before record start.
