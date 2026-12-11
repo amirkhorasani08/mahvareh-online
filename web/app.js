@@ -1169,6 +1169,23 @@ let recSegUrl = '';
 let recFragPending = [];
 let recFragReleaseTimer = null;
 let recLiveDelayMs = null;
+// v7: precise window. recFragT0 is the picture position when Record
+// was pressed. A boundary fragment is kept only if at least half of
+// it lies inside [Record, Stop], so the file starts/ends within half
+// a segment (~2s on 4s segments) of what the user actually watched,
+// instead of up to a whole extra segment on each side.
+let recFragT0 = null;
+let recFragLastCommit = null; // { chunk, start, duration } of the newest committed fragment
+function recFragCommit(p) {
+  try {
+    if (recFragT0 !== null && typeof p.start === 'number' && typeof p.duration === 'number' && p.duration > 0) {
+      const inside = (p.start + p.duration) - recFragT0;
+      if (inside < p.duration / 2) return; // mostly before Record was pressed
+    }
+  } catch (e) { /* timing unknown: keep it */ }
+  recSegAddChunk(p.chunk);
+  recFragLastCommit = { chunk: p.chunk, start: p.start, duration: p.duration };
+}
 // v4: v1 retry state. recV1Retried is set once a recording attempt
 // has used its single captureStream retry (see startRecording).
 let recV1RetryTimer = null;
@@ -1577,7 +1594,7 @@ function recFragReleaseDue() {
       else if (typeof p.releaseAt === 'number') due = now >= p.releaseAt;
       else due = true; // no timing info at all: release, don't stall forever
       if (!due) break;
-      recSegAddChunk(p.chunk);
+      recFragCommit(p);
       i++;
     }
     if (i) recFragPending.splice(0, i);
@@ -1592,6 +1609,36 @@ function recFragFlushOnStop() {
   try {
     if (!recFragMode || !recFragPending.length) return;
     recFragReleaseDue();
+    // Keep every queued fragment that had started playing by the
+    // moment Stop was pressed (start < now). The release ticker runs
+    // every 500ms, so the fragment on screen at stop is often still
+    // queued — dropping it cut the last few seconds off the file.
+    const tStop = recFragNow();
+    if (tStop !== null) {
+      let k = 0;
+      while (k < recFragPending.length) {
+        const p = recFragPending[k];
+        if (typeof p.start === 'number' && p.start < tStop) {
+          // the on-screen fragment at Stop: keep it only if at least
+          // half of it was actually watched
+          const half = (typeof p.duration === 'number' && p.duration > 0) ? p.duration / 2 : 0;
+          if (tStop - p.start >= half) recFragCommit(p);
+          recFragPending.splice(k, 1);
+          continue;
+        }
+        k++;
+      }
+      // The ticker may already have committed the fragment on screen
+      // at Stop; drop it again if less than half of it was watched
+      // (never leave the file empty).
+      const lc = recFragLastCommit;
+      if (lc && recChunks.length > 1 && recChunks[recChunks.length - 1] === lc.chunk
+        && typeof lc.start === 'number' && typeof lc.duration === 'number' && lc.duration > 0
+        && tStop - lc.start < lc.duration / 2) {
+        recChunks.pop();
+        try { recBytes -= lc.chunk.byteLength || 0; } catch (e) { /* size unknown */ }
+      }
+    }
     if (recChunks.length) return;
     const t = recFragNow();
     let idx = -1;
@@ -1750,16 +1797,35 @@ async function startSegmentRecording(url) {
           if (typeof payload.byteLength === 'number' && payload.byteLength > 0) chunk = payload;
           else if (typeof payload.size === 'number' && payload.size > 0 && typeof payload.arrayBuffer === 'function') chunk = payload;
         }
-        if (!chunk) return; // no usable payload; never throw into hls.js
+        // v7: copy the bytes NOW. hls.js hands this same ArrayBuffer
+        // to its transmux worker as a transferable right after this
+        // event, which detaches it (byteLength becomes 0) — every
+        // fragment loaded after Record was pressed used to end up as
+        // an empty chunk, so files were seconds short. If the copy
+        // fails or comes back empty, re-fetch the fragment by URL
+        // (normally served from the browser cache).
+        if (chunk && typeof chunk.byteLength === 'number') {
+          try { chunk = chunk.slice(0); } catch (e) { chunk = null; }
+          if (chunk && !chunk.byteLength) chunk = null;
+        }
         const key = fragUrl || ('sn:' + sn + ':' + frag.start);
         if (recSegSeen.has(key)) return;
         recSegSeen.add(key);
         if (sn !== null && sn > recFragLastSn) recFragLastSn = sn;
         recFragGotData = true;
         if (recFragTimer) { try { clearTimeout(recFragTimer); } catch (e) { /* already fired */ } recFragTimer = null; }
-        // v4: do NOT commit yet — hold until the player actually
-        // starts playing this fragment (recFragReleaseDue, 500ms).
-        recFragQueue(chunk, sn, (typeof frag.start === 'number') ? frag.start : null, (typeof frag.duration === 'number') ? frag.duration : null);
+        const fStart = (typeof frag.start === 'number') ? frag.start : null;
+        const fDur = (typeof frag.duration === 'number') ? frag.duration : null;
+        if (chunk) {
+          // v4: do NOT commit yet — hold until the player actually
+          // starts playing this fragment (recFragReleaseDue, 500ms).
+          recFragQueue(chunk, sn, fStart, fDur);
+        } else if (fragUrl) {
+          fetch(fragUrl).then((res) => (res && res.ok) ? res.arrayBuffer() : null).then((buf) => {
+            if (!buf || !buf.byteLength || !recSegActive || !recFragMode || seq !== recSegSeq) return;
+            recFragQueue(buf, sn, fStart, fDur);
+          }).catch(() => { /* one missed fragment must not stop recording */ });
+        }
       } catch (e) { /* a bad fragment must never break playback */ }
     };
     try {
@@ -1773,6 +1839,8 @@ async function startSegmentRecording(url) {
     // and backfill the fragments hls.js already buffered before
     // Record was pressed (FRAG_LOADED never fires for those).
     recLiveDelayMs = recFragLiveDelayMs();
+    recFragT0 = recFragNow();
+    recFragLastCommit = null;
     recFragReleaseTimer = setInterval(() => { try { recFragReleaseDue(); } catch (e) { /* never break playback */ } }, 500);
     recFragBackfill(seq);
     // No fragment within ~10s (player stalled, or hls.js already
@@ -2266,11 +2334,32 @@ let currentFail = null;
 // hls.js elsewhere, direct otherwise. Shared by play() (the master
 // URL) and cycleQuality() (a variant URL, or the master URL for
 // Auto), so there is ONE code path for both players.
+function preferNativeHls() {
+  // iPhone / iPad (incl. iPadOS desktop UA) and desktop Safari:
+  // native HLS needs no CORS, so keep it first there.
+  try {
+    const ua = navigator.userAgent || '';
+    if (/iPad|iPhone|iPod/.test(ua)) return true;
+    if (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) return true;
+    if (/Safari/.test(ua) && !/Chrome|Chromium|CriOS|Edg|OPR|Android/.test(ua)) return true;
+  } catch (e) { /* no navigator */ }
+  return false;
+}
 function loadStream(url, seq) {
   currentStreamUrl = url;
   const isHls = url.toLowerCase().includes('.m3u8');
   const failShort = () => { if (currentFail) currentFail(S('playFailShort')); };
-  if (isHls && video.canPlayType('application/vnd.apple.mpegurl')) {
+  // Native HLS only where hls.js cannot run, or on Apple devices
+  // (iOS Safari / WKWebView). Android Chrome and recent desktop Chrome
+  // also answer canPlayType('…mpegurl') with "maybe", but native HLS
+  // there gives the recorder no hls.js fragments to anchor on and a
+  // capture stream that is often blocked — the recording then came
+  // from the live edge, ~15-30s away from the picture. hls.js first
+  // on those browsers; if hls.js cannot load the stream (no CORS)
+  // the ERROR handler below falls back to native playback.
+  const nativeOk = isHls && !!video.canPlayType('application/vnd.apple.mpegurl');
+  const hlsJsOk = isHls && window.Hls && window.Hls.isSupported();
+  if (nativeOk && (!hlsJsOk || preferNativeHls())) {
     // iOS Safari / WKWebView: native HLS needs NO CORS header, so
     // streams without Access-Control-Allow-Origin (e.g. GEM on
     // abntv.live) play here while hls.js would refuse them. Native
@@ -2278,7 +2367,7 @@ function loadStream(url, seq) {
     video.src = url;
     video.load();
     video.play().catch(failShort);
-  } else if (isHls && window.Hls && window.Hls.isSupported()) {
+  } else if (hlsJsOk) {
     hls = new window.Hls({ maxBufferLength: 30 });
     const inst = hls;
     hls.loadSource(url);
@@ -2289,6 +2378,17 @@ function loadStream(url, seq) {
     });
     hls.on(window.Hls.Events.ERROR, (_e, data) => {
       if (data.fatal && seq === playSeq) {
+        // hls.js could not load it (typically a stream without CORS)
+        // but the browser can play HLS natively: try that once.
+        if (nativeOk && !inst._nativeTried && (!data.type || data.type === window.Hls.ErrorTypes.NETWORK_ERROR)) {
+          inst._nativeTried = true;
+          try { inst.destroy(); } catch (e) { /* already dead */ }
+          if (hls === inst) hls = null;
+          video.src = url;
+          video.load();
+          video.play().catch(failShort);
+          return;
+        }
         if (currentFail) currentFail(S('playFail'));
         // Don't leave a dead instance attached to the video element.
         try { inst.destroy(); } catch (e) { /* already dead */ }
