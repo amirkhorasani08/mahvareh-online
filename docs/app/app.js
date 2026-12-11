@@ -125,6 +125,7 @@ const I18N = {
     recNoChannel: 'اول یه شبکه رو پخش کن، بعد ضبط رو بزن.',
     recStoppedNewChannel: 'ضبط متوقف شد چون کانال عوض شد — بخش ضبط‌شده دانلود شد.',
     recSegmentMode: 'در حال ضبط تکه‌ای (TS)…',
+    recSegOffset: 'ضبط تکه‌ای ممکنه چند ثانیه با چیزی که می‌بینی اختلاف داشته باشه',
     radioLabel: '📻 رادیو',
     epgNow: 'الان',
     epgNext: 'بعدی',
@@ -180,6 +181,7 @@ const I18N = {
     recNoChannel: 'Play a channel first, then tap Record.',
     recStoppedNewChannel: 'Recording stopped because the channel changed — the recorded part was downloaded.',
     recSegmentMode: 'Recording segments (TS)…',
+    recSegOffset: 'Segment recording may be a few seconds ahead of what you see',
     radioLabel: '📻 Radio',
     epgNow: 'Now',
     epgNext: 'Next',
@@ -235,6 +237,7 @@ const I18N = {
     recNoChannel: '请先播放一个频道，再点击录制。',
     recStoppedNewChannel: '频道已切换，录制停止——已录制的部分已下载。',
     recSegmentMode: '正在分段录制 (TS)…',
+    recSegOffset: '分段录制可能比您看到的画面快几秒',
     radioLabel: '📻 广播',
     epgNow: '正在播出',
     epgNext: '接下来',
@@ -290,6 +293,7 @@ const I18N = {
     recNoChannel: 'شغّل قناة أولاً، ثم اضغط «تسجيل».',
     recStoppedNewChannel: 'توقف التسجيل لأن القناة تغيّرت — تم تنزيل الجزء المسجّل.',
     recSegmentMode: 'جارٍ تسجيل المقاطع (TS)…',
+    recSegOffset: 'قد يكون تسجيل المقاطع متقدماً بضع ثوانٍ عما تشاهده',
     radioLabel: '📻 راديو',
     epgNow: 'الآن',
     epgNext: 'التالي',
@@ -345,6 +349,7 @@ const I18N = {
     recNoChannel: 'Сначала запустите канал, затем нажмите «Запись».',
     recStoppedNewChannel: 'Запись остановлена: канал сменился — записанная часть скачана.',
     recSegmentMode: 'Запись сегментов (TS)…',
+    recSegOffset: 'Запись сегментов может на несколько секунд опережать то, что вы видите',
     radioLabel: '📻 Радио',
     epgNow: 'Сейчас',
     epgNext: 'Далее',
@@ -1090,6 +1095,12 @@ if (shareBtn) shareBtn.addEventListener('click', shareCurrentChannel);
 // is polled and each new .ts segment is fetched (CORS * required)
 // and concatenated into a .ts file (plays in VLC). Encrypted
 // (EXT-X-KEY) or non-.ts streams cannot use the fallback.
+// v3: the fallback first captures the fragments hls.js actually
+// loads (FRAG_LOADED, in playback order, from the fragment playing
+// at record start) so the .ts matches what the user sees. Only if
+// no fragment arrives in 10s, or there is no hls.js instance, does
+// it poll the live-edge playlist — with an explicit offset warning
+// (recSegOffset), because that file can run ahead of the picture.
 const REC_MIME_CANDIDATES = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
 const REC_PART_MAX_BYTES = 250 * 1024 * 1024;
 const REC_PART_MAX_MS = 15 * 60 * 1000;
@@ -1117,6 +1128,22 @@ let recSegFailCount = 0;
 let recV1GotData = false;
 let recSegTried = false;
 let recSuppressFinish = false;
+// v3: FRAG_LOADED capture state. When hls.js is the player, the
+// fallback first tries to collect exactly the fragments hls.js
+// loads for playback (in playback order, from the fragment playing
+// at record start onward) instead of polling the live-edge playlist,
+// which lags/leads what the user sees by ~30-60s. recFragMode is
+// true only while that capture is the active source; recSegPolling
+// is true once the polling path has started, so the two never run
+// together and no segment is counted twice.
+let recFragHls = null;
+let recFragHandler = null;
+let recFragTimer = null;
+let recFragMode = false;
+let recFragGotData = false;
+let recFragLastSn = -1;
+let recSegPolling = false;
+let recSegUrl = '';
 // The URL most recently handed to loadStream (master URL, or the
 // chosen quality variant) — the fallback records this exact stream.
 let currentStreamUrl = '';
@@ -1181,11 +1208,47 @@ function recFinishStop() {
   else if (reason === 'stop') setStatus(S('recSaved'));
   else if (reason === 'error') setStatus(S('recFail'), true);
 }
+function recSegAddChunk(chunk) {
+  // Shared by the v3 FRAG_LOADED path and the polling path: append
+  // one segment, update size, and split into a new part at the
+  // same ~250 MB / 15 min limits as v1.
+  try {
+    const size = (chunk && typeof chunk.byteLength === 'number') ? chunk.byteLength
+      : (chunk && typeof chunk.size === 'number') ? chunk.size : 0;
+    recChunks.push(chunk);
+    recBytes += size;
+    if (recBytes >= REC_PART_MAX_BYTES || Date.now() - recPartStartedAt >= REC_PART_MAX_MS) {
+      recDownloadPart();
+      recPart += 1;
+      recPartStartedAt = Date.now();
+    }
+    updateRecBtn();
+  } catch (e) { /* a bad chunk must never break playback */ }
+}
+function recDetachFrag() {
+  // Detach the FRAG_LOADED listener (if any) so later playback is
+  // unaffected. Never throws into playback or recording teardown.
+  if (recFragTimer) { try { clearTimeout(recFragTimer); } catch (e) { /* already fired */ } recFragTimer = null; }
+  if (recFragHls && recFragHandler) {
+    try {
+      if (typeof recFragHls.off === 'function') {
+        const ev = (window.Hls && window.Hls.Events && window.Hls.Events.FRAG_LOADED) || 'hlsFragLoaded';
+        recFragHls.off(ev, recFragHandler);
+      }
+    } catch (e) { /* instance already destroyed */ }
+  }
+  recFragHls = null;
+  recFragHandler = null;
+  recFragMode = false;
+}
 function recStopSegment(reason) {
-  // Synchronous stop for v2 segment recording: cancel the poll loop,
-  // download whatever was collected, and report like v1.
+  // Synchronous stop for v2/v3 segment recording: cancel the poll
+  // loop, detach the FRAG_LOADED listener, download whatever was
+  // collected, and report like v1.
   if (!recSegActive) return;
+  recDetachFrag();
   recSegActive = false;
+  recSegPolling = false;
   recSegSeq++;
   if (recSegTimer) { clearTimeout(recSegTimer); recSegTimer = null; }
   recDownloadPart();
@@ -1376,8 +1439,15 @@ function recSegSchedule(mediaUrl, seq, delayMs) {
   }, delayMs);
 }
 async function startSegmentRecording(url) {
-  // Entry point for the v2 fallback. Non-HLS callers must not reach
-  // here (recFailOrSegmentFallback guards that).
+  // Entry point for the v2/v3 fallback. Non-HLS callers must not
+  // reach here (recFailOrSegmentFallback guards that).
+  // v3: prefer FRAG_LOADED capture when hls.js is the player, so
+  // the file contains the fragments the player actually plays, in
+  // playback order, from the fragment playing at record start
+  // onward — not the live-edge playlist, which is ~30-60s ahead of
+  // what the user sees. Only if no fragment arrives within 10s
+  // (or there is no hls.js instance) do we fall back to polling,
+  // with an explicit offset warning (recSegOffset).
   if (recIsActive()) return;
   recSegSeq++;
   const seq = recSegSeq;
@@ -1385,6 +1455,13 @@ async function startSegmentRecording(url) {
   recSegTried = true;
   recSegSeen = new Set();
   recSegFailCount = 0;
+  recSegPolling = false;
+  recSegUrl = url;
+  recFragGotData = false;
+  recFragLastSn = -1;
+  recFragMode = false;
+  recFragHls = null;
+  recFragHandler = null;
   recMime = 'video/mp2t';
   recExt = 'ts';
   recChannel = currentChannel;
@@ -1395,6 +1472,89 @@ async function startSegmentRecording(url) {
   recPartStartedAt = recStartedAt;
   updateRecBtn();
   setStatus(S('recSegmentMode') + ' — ' + (recChannel ? recChannel.name : ''));
+  let fragHls = null;
+  try {
+    fragHls = (typeof hls !== 'undefined' && hls && typeof hls.on === 'function'
+      && window.Hls && window.Hls.Events && window.Hls.Events.FRAG_LOADED) ? hls : null;
+  } catch (e) { fragHls = null; }
+  if (fragHls) {
+    recFragHls = fragHls;
+    recFragMode = true;
+    recFragHandler = (_event, data) => {
+      try {
+        if (!recSegActive || !recFragMode || seq !== recSegSeq) return;
+        const d = data || {};
+        const frag = d.frag || {};
+        // Only main video fragments: audio/subtitle fragments would
+        // corrupt the concatenated .ts.
+        if (frag.type && frag.type !== 'main') return;
+        const fragUrl = frag.url || '';
+        // fMP4 (.m4s) and encrypted fragments cannot go in a .ts.
+        if (fragUrl && fragUrl.toLowerCase().indexOf('.m4s') !== -1) { recStopSegment('error'); return; }
+        if (frag.decryptdata && frag.decryptdata.uri) { recStopSegment('error'); return; }
+        const sn = (typeof frag.sn === 'number') ? frag.sn : null;
+        if (sn !== null && sn <= recFragLastSn) return; // already collected / played
+        // Skip fragments that finished playing before record start.
+        // Keep the fragment playing now (start <= now < end) and
+        // every fragment the player loads after it.
+        let t = null;
+        try { t = (video && typeof video.currentTime === 'number' && !isNaN(video.currentTime)) ? video.currentTime : null; } catch (e) { t = null; }
+        if (t !== null && typeof frag.start === 'number' && typeof frag.duration === 'number') {
+          if (frag.start + frag.duration <= t) return;
+        }
+        const payload = d.payload;
+        // Duck-typed, not instanceof: hls.js may hand over a buffer
+        // from another realm (worker/transmuxer), where instanceof
+        // ArrayBuffer/Blob fails even though the payload is usable.
+        // Blob accepts any ArrayBuffer / ArrayBufferView / Blob part.
+        let chunk = null;
+        if (payload && typeof payload === 'object') {
+          if (typeof payload.byteLength === 'number' && payload.byteLength > 0) chunk = payload;
+          else if (typeof payload.size === 'number' && payload.size > 0 && typeof payload.arrayBuffer === 'function') chunk = payload;
+        }
+        if (!chunk) return; // no usable payload; never throw into hls.js
+        const key = fragUrl || ('sn:' + sn + ':' + frag.start);
+        if (recSegSeen.has(key)) return;
+        recSegSeen.add(key);
+        if (sn !== null) recFragLastSn = sn;
+        recFragGotData = true;
+        if (recFragTimer) { try { clearTimeout(recFragTimer); } catch (e) { /* already fired */ } recFragTimer = null; }
+        recSegAddChunk(chunk);
+      } catch (e) { /* a bad fragment must never break playback */ }
+    };
+    try {
+      fragHls.on(window.Hls.Events.FRAG_LOADED, recFragHandler);
+    } catch (e) {
+      recDetachFrag();
+      startSegmentPolling(url, seq);
+      return;
+    }
+    // No fragment within ~10s (player stalled, or hls.js already
+    // buffered everything it needs): detach and use polling, with
+    // the offset warning. If a fragment did arrive, this timer is
+    // cleared in the handler and never fires.
+    recFragTimer = setTimeout(() => {
+      if (!recSegActive || seq !== recSegSeq || !recFragMode) return;
+      if (recFragGotData) return;
+      recDetachFrag();
+      startSegmentPolling(url, seq);
+    }, 10000);
+    return;
+  }
+  // No hls.js instance (native HLS / direct): polling is the only
+  // segment source available.
+  startSegmentPolling(url, seq);
+}
+async function startSegmentPolling(url, seq) {
+  // v2 polling path, used only when FRAG_LOADED capture is not
+  // available or produced nothing in 10s. Downloads the live-edge
+  // playlist segments, so the file can be a few seconds ahead of
+  // what the user sees — the status says so (recSegOffset).
+  if (!recSegActive || seq !== recSegSeq) return;
+  recSegPolling = true;
+  recSegSeen = new Set();
+  recSegFailCount = 0;
+  setStatus(S('recSegmentMode') + ' — ' + (recChannel ? recChannel.name : '') + ' · ' + S('recSegOffset'));
   try {
     let playlistUrl = url;
     let text = await recFetchText(url);
@@ -1427,7 +1587,9 @@ async function startSegmentRecording(url) {
     recSegSchedule(playlistUrl, seq, Math.max(2000, (parsed.target || 6) * 1000));
   } catch (e) {
     if (seq !== recSegSeq) return; // stopped meanwhile — stay quiet
+    recDetachFrag();
     recSegActive = false;
+    recSegPolling = false;
     recSegSeq++;
     if (recSegTimer) { clearTimeout(recSegTimer); recSegTimer = null; }
     recChunks = [];
