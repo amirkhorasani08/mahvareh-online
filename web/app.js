@@ -124,6 +124,7 @@ const I18N = {
     recNotSupported: 'ضبط تو این مرورگر پشتیبانی نمی‌شه.',
     recNoChannel: 'اول یه شبکه رو پخش کن، بعد ضبط رو بزن.',
     recStoppedNewChannel: 'ضبط متوقف شد چون کانال عوض شد — بخش ضبط‌شده دانلود شد.',
+    recSegmentMode: 'در حال ضبط تکه‌ای (TS)…',
     radioLabel: '📻 رادیو',
     epgNow: 'الان',
     epgNext: 'بعدی',
@@ -178,6 +179,7 @@ const I18N = {
     recNotSupported: 'Recording is not supported in this browser.',
     recNoChannel: 'Play a channel first, then tap Record.',
     recStoppedNewChannel: 'Recording stopped because the channel changed — the recorded part was downloaded.',
+    recSegmentMode: 'Recording segments (TS)…',
     radioLabel: '📻 Radio',
     epgNow: 'Now',
     epgNext: 'Next',
@@ -232,6 +234,7 @@ const I18N = {
     recNotSupported: '此浏览器不支持录制。',
     recNoChannel: '请先播放一个频道，再点击录制。',
     recStoppedNewChannel: '频道已切换，录制停止——已录制的部分已下载。',
+    recSegmentMode: '正在分段录制 (TS)…',
     radioLabel: '📻 广播',
     epgNow: '正在播出',
     epgNext: '接下来',
@@ -286,6 +289,7 @@ const I18N = {
     recNotSupported: 'التسجيل غير مدعوم في هذا المتصفح.',
     recNoChannel: 'شغّل قناة أولاً، ثم اضغط «تسجيل».',
     recStoppedNewChannel: 'توقف التسجيل لأن القناة تغيّرت — تم تنزيل الجزء المسجّل.',
+    recSegmentMode: 'جارٍ تسجيل المقاطع (TS)…',
     radioLabel: '📻 راديو',
     epgNow: 'الآن',
     epgNext: 'التالي',
@@ -340,6 +344,7 @@ const I18N = {
     recNotSupported: 'Запись не поддерживается в этом браузере.',
     recNoChannel: 'Сначала запустите канал, затем нажмите «Запись».',
     recStoppedNewChannel: 'Запись остановлена: канал сменился — записанная часть скачана.',
+    recSegmentMode: 'Запись сегментов (TS)…',
     radioLabel: '📻 Радио',
     epgNow: 'Сейчас',
     epgNext: 'Далее',
@@ -989,7 +994,7 @@ function cycleSleep() {
   sleepTicker = setInterval(updateSleepBtn, 1000);
   sleepTimer = setTimeout(() => {
     clearSleep();
-    if (recRecorder) stopRecording('change');
+    if (recIsActive()) stopRecording('change');
     resetPlayer();
     idleOverlay.hidden = false;
     fsBtn.hidden = true;
@@ -1079,6 +1084,12 @@ if (shareBtn) shareBtn.addEventListener('click', shareCurrentChannel);
 // Known limits: iOS Safari / native-HLS streams and some no-CORS
 // channels may record silence/black or refuse to start; in that case
 // the user gets a clear status message and playback is untouched.
+// v2 fallback: when v1 fails to start (no tracks, MediaRecorder
+// constructor/start throws, or it errors immediately with no data),
+// HLS channels fall back to segment recording — the .m3u8 playlist
+// is polled and each new .ts segment is fetched (CORS * required)
+// and concatenated into a .ts file (plays in VLC). Encrypted
+// (EXT-X-KEY) or non-.ts streams cannot use the fallback.
 const REC_MIME_CANDIDATES = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
 const REC_PART_MAX_BYTES = 250 * 1024 * 1024;
 const REC_PART_MAX_MS = 15 * 60 * 1000;
@@ -1095,6 +1106,20 @@ let recChannel = null;
 let recMime = '';
 let recExt = 'webm';
 let recStopReason = '';
+// v2 segment-recording state. recSegActive is true while the
+// fallback is running (or starting); recSegSeq invalidates in-flight
+// fetches when recording stops or a new attempt starts.
+let recSegActive = false;
+let recSegSeq = 0;
+let recSegTimer = null;
+let recSegSeen = null; // Set of absolute segment URLs already fetched
+let recSegFailCount = 0;
+let recV1GotData = false;
+let recSegTried = false;
+let recSuppressFinish = false;
+// The URL most recently handed to loadStream (master URL, or the
+// chosen quality variant) — the fallback records this exact stream.
+let currentStreamUrl = '';
 
 function recSupported() {
   return typeof MediaRecorder !== 'undefined'
@@ -1112,9 +1137,10 @@ function recFileBase() {
   const pad = (n) => String(n).padStart(2, '0');
   return name + '-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes());
 }
+function recIsActive() { return !!recRecorder || recSegActive; }
 function updateRecBtn() {
   if (!recBtn) return;
-  if (recRecorder) {
+  if (recIsActive()) {
     recBtn.textContent = '● ' + recFmtTime(Date.now() - recStartedAt) + ' · ' + recFmtSize(recBytes);
     recBtn.setAttribute('aria-label', S('recStop'));
     recBtn.classList.add('on');
@@ -1155,7 +1181,22 @@ function recFinishStop() {
   else if (reason === 'stop') setStatus(S('recSaved'));
   else if (reason === 'error') setStatus(S('recFail'), true);
 }
+function recStopSegment(reason) {
+  // Synchronous stop for v2 segment recording: cancel the poll loop,
+  // download whatever was collected, and report like v1.
+  if (!recSegActive) return;
+  recSegActive = false;
+  recSegSeq++;
+  if (recSegTimer) { clearTimeout(recSegTimer); recSegTimer = null; }
+  recDownloadPart();
+  recChannel = null;
+  updateRecBtn();
+  if (reason === 'change') setStatus(S('recStoppedNewChannel'));
+  else if (reason === 'stop') setStatus(S('recSaved'));
+  else if (reason === 'error') setStatus(S('recFail'), true);
+}
 function stopRecording(reason) {
+  if (recSegActive) { recStopSegment(reason || 'stop'); return; }
   if (!recRecorder) return;
   const r = recRecorder;
   recRecorder = null;
@@ -1166,13 +1207,25 @@ function stopRecording(reason) {
     r.stop();
   } catch (e) { recFinishStop(); }
 }
+function recFailOrSegmentFallback() {
+  // v1 could not start. For HLS, try the v2 segment fallback; for
+  // anything else (or a browser with no MediaRecorder at all on a
+  // non-HLS stream) keep the original message.
+  const url = currentStreamUrl || (currentChannel && currentChannel.url) || '';
+  if (url.toLowerCase().includes('.m3u8')) { startSegmentRecording(url); return; }
+  if (!recSupported()) setStatus(S('recNotSupported'), true);
+  else setStatus(S('recFail'), true);
+}
 function startRecording() {
-  if (recRecorder) { stopRecording('stop'); return; }
+  if (recIsActive()) { stopRecording('stop'); return; }
   if (!currentChannel || video.paused) { setStatus(S('recNoChannel'), true); return; }
-  if (!recSupported()) { setStatus(S('recNotSupported'), true); return; }
+  recV1GotData = false;
+  recSegTried = false;
+  recSuppressFinish = false;
+  if (!recSupported()) { recFailOrSegmentFallback(); return; }
   let stream = null;
   try { stream = video.captureStream ? video.captureStream() : video.mozCaptureStream(); } catch (e) { stream = null; }
-  if (!stream || !stream.getTracks || stream.getTracks().length === 0) { setStatus(S('recFail'), true); return; }
+  if (!stream || !stream.getTracks || stream.getTracks().length === 0) { recFailOrSegmentFallback(); return; }
   let mime = '';
   try {
     for (const m of REC_MIME_CANDIDATES) {
@@ -1180,7 +1233,7 @@ function startRecording() {
     }
   } catch (e) { mime = ''; }
   let recorder = null;
-  try { recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); } catch (e) { setStatus(S('recFail'), true); return; }
+  try { recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); } catch (e) { recFailOrSegmentFallback(); return; }
   recMime = recorder.mimeType || mime || 'video/webm';
   recExt = recMime.indexOf('video/mp4') === 0 ? 'mp4' : 'webm';
   recStream = stream;
@@ -1192,6 +1245,7 @@ function startRecording() {
   recPartStartedAt = recStartedAt;
   recorder.ondataavailable = (e) => {
     if (e && e.data && e.data.size) {
+      recV1GotData = true;
       recChunks.push(e.data);
       recBytes += e.data.size;
       if (recBytes >= REC_PART_MAX_BYTES || Date.now() - recPartStartedAt >= REC_PART_MAX_MS) {
@@ -1202,23 +1256,193 @@ function startRecording() {
     }
     updateRecBtn();
   };
-  recorder.onerror = () => { if (recRecorder) stopRecording('error'); };
-  recorder.onstop = () => { recFinishStop(); };
+  // If v1 dies immediately with no data at all, it never really
+  // recorded — switch to the segment fallback instead of failing.
+  // Once real data arrived, an error is a genuine failure.
+  const recV1EarlyFail = () => {
+    if (!recRecorder || recV1GotData || recSegTried) return false;
+    if (Date.now() - recStartedAt > 10000) return false;
+    recSegTried = true;
+    recSuppressFinish = true;
+    const r = recRecorder;
+    recRecorder = null;
+    if (recTimer) { clearInterval(recTimer); recTimer = null; }
+    try { r.stop(); } catch (e) { /* already stopped */ }
+    recFailOrSegmentFallback();
+    return true;
+  };
+  recorder.onerror = () => { if (recRecorder && !recV1EarlyFail()) stopRecording('error'); };
+  recorder.onstop = () => {
+    if (recSuppressFinish) { recSuppressFinish = false; return; }
+    recFinishStop();
+  };
   stream.getTracks().forEach((t) => {
-    try { t.onended = () => { if (recRecorder) stopRecording('error'); }; } catch (e) { /* track has no onended */ }
+    try { t.onended = () => { if (recRecorder && !recV1EarlyFail()) stopRecording('error'); }; } catch (e) { /* track has no onended */ }
   });
-  try { recorder.start(REC_TIMESLICE_MS); } catch (e) { setStatus(S('recFail'), true); return; }
+  try { recorder.start(REC_TIMESLICE_MS); } catch (e) { recFailOrSegmentFallback(); return; }
   recRecorder = recorder;
   recTimer = setInterval(updateRecBtn, 1000);
   updateRecBtn();
   setStatus(S('recRecording') + ' — ' + (recChannel ? recChannel.name : ''));
 }
+// --- v2: HLS segment recording (fallback) ---
+// Fetches the .m3u8 playlist directly and downloads each new .ts
+// segment in order. This needs no captureStream/MediaRecorder, so it
+// works where v1 refuses to start — as long as the playlist and its
+// segments allow cross-origin fetch (CORS *). Encrypted streams
+// (EXT-X-KEY) and fMP4/.m4s streams cannot be recorded this way.
+function recResolveUrl(uri, base) {
+  try { return new URL(uri, base).href; } catch (e) { return uri; }
+}
+async function recFetchText(url) {
+  const res = await fetch(url);
+  if (!res || !res.ok) throw new Error('playlist fetch failed: ' + (res && res.status));
+  return await res.text();
+}
+function recPickVariant(masterText, masterUrl) {
+  const lines = masterText.split(/\r?\n/);
+  let best = null;
+  let bestBw = -1;
+  for (let i = 0; i < lines.length; i++) {
+    const line = (lines[i] || '').trim();
+    if (line.indexOf('#EXT-X-STREAM-INF') !== 0) continue;
+    const bwMatch = line.match(/BANDWIDTH=(\d+)/);
+    const bw = bwMatch ? parseInt(bwMatch[1], 10) : 0;
+    let j = i + 1;
+    while (j < lines.length && ((lines[j] || '').trim() === '' || (lines[j] || '').trim().charAt(0) === '#')) j++;
+    const uri = j < lines.length ? (lines[j] || '').trim() : '';
+    if (!uri) continue;
+    if (bw >= bestBw) { bestBw = bw; best = recResolveUrl(uri, masterUrl); }
+  }
+  return best;
+}
+function recParseMedia(text, baseUrl) {
+  if (text.indexOf('#EXT-X-KEY') !== -1) return { encrypted: true, segments: [], target: 6 };
+  if (text.indexOf('#EXT-X-MAP') !== -1) return { fmp4: true, segments: [], target: 6 };
+  const targetMatch = text.match(/#EXT-X-TARGETDURATION:\s*(\d+)/);
+  const target = targetMatch ? parseInt(targetMatch[1], 10) : 6;
+  const segments = [];
+  text.split(/\r?\n/).forEach((raw) => {
+    const line = (raw || '').trim();
+    if (!line || line.charAt(0) === '#') return;
+    segments.push(recResolveUrl(line, baseUrl));
+  });
+  return { encrypted: false, fmp4: false, segments, target: target || 6 };
+}
+async function recSegFetchNew(mediaUrl, seq) {
+  // One poll: re-fetch the media playlist and download every .ts
+  // segment we have not seen yet, in playlist order.
+  const text = await recFetchText(mediaUrl);
+  if (seq !== recSegSeq || !recSegActive) return;
+  const parsed = recParseMedia(text, mediaUrl);
+  if (parsed.encrypted || parsed.fmp4) throw new Error('segment recording unsupported for this stream');
+  const fresh = parsed.segments.filter((u) => u.toLowerCase().indexOf('.ts') !== -1 && !recSegSeen.has(u));
+  for (const u of fresh) {
+    if (seq !== recSegSeq || !recSegActive) return;
+    const res = await fetch(u);
+    if (!res || !res.ok) continue; // skip one bad segment, keep the rest
+    const buf = await res.arrayBuffer();
+    if (seq !== recSegSeq || !recSegActive) return;
+    if (!buf || !buf.byteLength) continue;
+    recSegSeen.add(u);
+    recChunks.push(buf);
+    recBytes += buf.byteLength;
+    if (recBytes >= REC_PART_MAX_BYTES || Date.now() - recPartStartedAt >= REC_PART_MAX_MS) {
+      recDownloadPart();
+      recPart += 1;
+      recPartStartedAt = Date.now();
+    }
+    updateRecBtn();
+  }
+  return parsed.target;
+}
+function recSegSchedule(mediaUrl, seq, delayMs) {
+  if (seq !== recSegSeq || !recSegActive) return;
+  if (recSegTimer) clearTimeout(recSegTimer);
+  recSegTimer = setTimeout(async () => {
+    if (seq !== recSegSeq || !recSegActive) return;
+    try {
+      recSegFailCount = 0;
+      const target = await recSegFetchNew(mediaUrl, seq);
+      if (seq !== recSegSeq || !recSegActive) return;
+      recSegSchedule(mediaUrl, seq, Math.max(2000, (target || 6) * 1000));
+    } catch (e) {
+      // A few bad polls (flaky network) are tolerated; persistent
+      // failure means the stream is gone — stop with an error.
+      recSegFailCount++;
+      if (recSegFailCount >= 3) { if (recSegActive) recStopSegment('error'); return; }
+      recSegSchedule(mediaUrl, seq, 3000);
+    }
+  }, delayMs);
+}
+async function startSegmentRecording(url) {
+  // Entry point for the v2 fallback. Non-HLS callers must not reach
+  // here (recFailOrSegmentFallback guards that).
+  if (recIsActive()) return;
+  recSegSeq++;
+  const seq = recSegSeq;
+  recSegActive = true;
+  recSegTried = true;
+  recSegSeen = new Set();
+  recSegFailCount = 0;
+  recMime = 'video/mp2t';
+  recExt = 'ts';
+  recChannel = currentChannel;
+  recChunks = [];
+  recBytes = 0;
+  recPart = 1;
+  recStartedAt = Date.now();
+  recPartStartedAt = recStartedAt;
+  updateRecBtn();
+  setStatus(S('recSegmentMode') + ' — ' + (recChannel ? recChannel.name : ''));
+  try {
+    let playlistUrl = url;
+    let text = await recFetchText(url);
+    if (seq !== recSegSeq || !recSegActive) return;
+    if (text.indexOf('#EXT-X-STREAM-INF') !== -1) {
+      const variant = recPickVariant(text, url);
+      if (!variant) throw new Error('no variant in master playlist');
+      playlistUrl = variant;
+      text = await recFetchText(variant);
+      if (seq !== recSegSeq || !recSegActive) return;
+    }
+    const parsed = recParseMedia(text, playlistUrl);
+    if (parsed.encrypted || parsed.fmp4) throw new Error('segment recording unsupported for this stream');
+    const mediaSegs = parsed.segments.filter((u) => u.toLowerCase().indexOf('.ts') !== -1);
+    if (!mediaSegs.length) throw new Error('no .ts segments in playlist');
+    // Download the live-edge segments from the first playlist.
+    for (const u of mediaSegs) {
+      if (seq !== recSegSeq || !recSegActive) return;
+      const res = await fetch(u);
+      if (!res || !res.ok) continue;
+      const buf = await res.arrayBuffer();
+      if (seq !== recSegSeq || !recSegActive) return;
+      if (!buf || !buf.byteLength) continue;
+      recSegSeen.add(u);
+      recChunks.push(buf);
+      recBytes += buf.byteLength;
+      updateRecBtn();
+    }
+    if (!recChunks.length) throw new Error('no segments downloaded');
+    recSegSchedule(playlistUrl, seq, Math.max(2000, (parsed.target || 6) * 1000));
+  } catch (e) {
+    if (seq !== recSegSeq) return; // stopped meanwhile — stay quiet
+    recSegActive = false;
+    recSegSeq++;
+    if (recSegTimer) { clearTimeout(recSegTimer); recSegTimer = null; }
+    recChunks = [];
+    recBytes = 0;
+    recChannel = null;
+    updateRecBtn();
+    setStatus(S('recFail'), true);
+  }
+}
 if (recBtn) recBtn.addEventListener('click', () => {
-  if (recRecorder) stopRecording('stop');
+  if (recIsActive()) stopRecording('stop');
   else startRecording();
 });
 window.addEventListener('beforeunload', (e) => {
-  if (recRecorder) { e.preventDefault(); e.returnValue = ''; }
+  if (recIsActive()) { e.preventDefault(); e.returnValue = ''; }
 });
 
 let deepLinkChannel = null;
@@ -1608,6 +1832,7 @@ let currentFail = null;
 // URL) and cycleQuality() (a variant URL, or the master URL for
 // Auto), so there is ONE code path for both players.
 function loadStream(url, seq) {
+  currentStreamUrl = url;
   const isHls = url.toLowerCase().includes('.m3u8');
   const failShort = () => { if (currentFail) currentFail(S('playFailShort')); };
   if (isHls && video.canPlayType('application/vnd.apple.mpegurl')) {
@@ -1645,7 +1870,7 @@ function loadStream(url, seq) {
 function cycleQuality() {
   if (qualityLevels.length <= 1 || !currentChannel) return;
   // Changing the stream variant ends any in-progress recording.
-  if (recRecorder) stopRecording('change');
+  if (recIsActive()) stopRecording('change');
   if (audioOnly) { audioOnly = false; audioSwitchedStream = false; hideAudioOverlay(); if (audioBtn) audioBtn.classList.remove('on'); }
   qualitySel = (qualitySel + 1) % (qualityLevels.length + 1);
   updateQualityBtn();
@@ -1661,7 +1886,7 @@ function cycleQuality() {
 function play(c, keepTried) {
   const seq = ++playSeq;
   // A new channel ends any in-progress recording (its part is downloaded).
-  if (recRecorder) stopRecording('change');
+  if (recIsActive()) stopRecording('change');
   currentChannel = c;
   // Fresh tap on a channel starts a new attempt set; «منبع دیگه»
   // keeps the tried list so it never replays a dead stream.
@@ -1694,7 +1919,7 @@ function play(c, keepTried) {
   // previous stream must not blank the current one.
   const fail = (msg) => {
     if (seq !== playSeq) return;
-    if (recRecorder) stopRecording('error');
+    if (recIsActive()) stopRecording('error');
     if (pseudoFs) exitPseudoFullscreen();
     hideAudioOverlay();
     idleOverlay.hidden = false;
