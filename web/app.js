@@ -1115,44 +1115,6 @@ if (shareBtn) shareBtn.addEventListener('click', shareCurrentChannel);
 // discarded. If timeline mapping is unavailable for a fragment, it
 // is released after the live delay measured at record start
 // (liveSyncPosition / seekable end minus currentTime).
-// v5: v4 still left ~15s of padding on each side of the wanted
-// window — the backfilled playing fragment starts a segment before
-// Record, the release ticker/flush can admit a fragment starting
-// just after Stop, and the polling tail (~30s) straddles the window
-// on both sides. So v5 records the video-timeline window
-// [recWinStart, recWinEnd] (currentTime at Record and at Stop) and
-// trims every segment-mode part to it at download time: a fragment
-// is kept only if its interval overlaps the window. The fragments
-// playing at Record and at Stop overlap the window and are kept
-// whole, so at most ~one segment of padding remains on each side
-// (~4s for Russia Today, ~6s for most others) — never 15s.
-// Exact-to-the-second trimming would need re-encoding (cutting
-// inside a .ts segment by PTS), which plain browser JS cannot do
-// safely: it would need PAT/PMT/PES parsing, a PTS-to-currentTime
-// map the app does not have, and re-stamping PCR/continuity
-// counters, or the file would not play from its start. So v5 does
-// segment-boundary trimming only, deliberately.
-// v6: v5 still shifted ~15s EARLY on the user's channel — the file
-// was exactly 45s long, but started ~15s before the wanted moment
-// and missed ~15s at the end. That proves the trimming worked but
-// the ANCHOR was wrong: frag.start (fragment/playlist timeline)
-// and video.currentTime (media-element timeline) are NOT directly
-// comparable on real streams — they differ by a constant offset
-// (frag.start ran ~15s ahead of currentTime for the same content
-// here). v3-v5 compared the two directly, so every release and
-// trim decision was shifted by that offset. v6 therefore (a)
-// calibrates the offset recFragDelta (fragment time minus media
-// time) at Record from the live edge — the end of the newest
-// playlist fragment vs video.seekable.end, the same instant in
-// both timelines — with liveSyncPosition as fallback, clamped to
-// +/-120s; (b) anchors the window by SEQUENCE NUMBER — the sn of
-// the fragment playing at Record and at Stop, found with the
-// corrected timeline — because sequence order IS playback order
-// whatever the offset; and (c) stores every chunk's timing in
-// corrected media time, so the v5 window filter compares like
-// with like. If no anchor can be measured, v6 falls back to the
-// v5 behaviour (delta 0, time filter only) — never an empty file,
-// never a crash.
 const REC_MIME_CANDIDATES = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
 const REC_PART_MAX_BYTES = 250 * 1024 * 1024;
 const REC_PART_MAX_MS = 15 * 60 * 1000;
@@ -1196,16 +1158,6 @@ let recFragGotData = false;
 let recFragLastSn = -1;
 let recSegPolling = false;
 let recSegUrl = '';
-// v5: the wanted window, in video-timeline seconds: currentTime at
-// Record (recWinStart) and at Stop (recWinEnd). recChunkMeta runs
-// parallel to recChunks for segment mode: {start, duration} per
-// chunk, or null when a chunk's timing is unknown (v1 .webm blobs
-// and untimed segments are always kept — trimming must never risk
-// an empty file). Only segment mode sets recWinStart, so v1 is
-// untouched by the trimming below.
-let recWinStart = null;
-let recWinEnd = null;
-let recChunkMeta = [];
 // v4: time-gated release. recFragPending holds fragments that have
 // been loaded (via FRAG_LOADED or the start-of-recording backfill)
 // but not yet shown to the user, in playback order. A fragment is
@@ -1217,18 +1169,6 @@ let recChunkMeta = [];
 let recFragPending = [];
 let recFragReleaseTimer = null;
 let recLiveDelayMs = null;
-// v6: timeline-anchor calibration. recFragDelta is the constant
-// offset, in seconds, between the fragment timeline (frag.start)
-// and the media timeline (video.currentTime): fragment time minus
-// media time. It is measured at Record (see recFragCalibrateDelta)
-// and re-checked at Stop and every ~5s while recording; null means
-// "unknown — behave like v5". recSnStart / recSnEnd are the
-// sequence numbers of the fragments playing at Record / at Stop —
-// the primary window anchors, because sequence order is playback
-// order regardless of any timeline offset.
-let recFragDelta = null;
-let recSnStart = null;
-let recSnEnd = null;
 // v4: v1 retry state. recV1Retried is set once a recording attempt
 // has used its single captureStream retry (see startRecording).
 let recV1RetryTimer = null;
@@ -1268,57 +1208,11 @@ function updateRecBtn() {
     recBtn.classList.remove('rec-on');
   }
 }
-function recDownloadPart(isFinal) {
+function recDownloadPart() {
   if (!recChunks.length) return;
   const part = recPart;
-  // v5: trim segment-mode parts to the wanted window. A chunk is
-  // kept iff its interval overlaps [recWinStart, recWinEnd] (or
-  // [recWinStart, now] for a mid-recording auto-split, where the
-  // window's end is not known yet — the end-side trim is deferred
-  // to the final download, because a chunk starting after "now"
-  // will still be inside the window by Stop time). Chunks with
-  // unknown timing are always kept. With no window (v1 .webm) the
-  // filter is a no-op. Safety: if trimming would empty the part,
-  // keep the single chunk closest to the window instead of
-  // producing an empty file (timeline mapping may be wrong on
-  // some streams — losing the wanted seconds would be worse).
-  let chunks = recChunks;
-  if (recWinStart !== null && recChunkMeta.length === recChunks.length) {
-    const winEnd = (isFinal && recWinEnd !== null) ? recWinEnd : Infinity;
-    // v6: sequence anchoring is primary — when the fragments
-    // playing at Record (recSnStart) and at Stop (recSnEnd) are
-    // known, keep exactly the fragments between them, inclusive.
-    // Sequence order IS playback order, whatever the timeline
-    // offset between frag.start and video.currentTime. The time
-    // filter (on delta-corrected, media-time starts) is the
-    // fallback for chunks without an sn, and for the polling path.
-    // The end is inclusive (start <= winEnd) so the fragment
-    // playing at Stop — the end of the user's video — is kept.
-    const snKnown = (recSnStart !== null && recSnEnd !== null);
-    let bestIdx = -1;
-    let bestDist = Infinity;
-    const kept = [];
-    for (let i = 0; i < recChunks.length; i++) {
-      const m = recChunkMeta[i];
-      if (!m) { kept.push(recChunks[i]); continue; }
-      if (snKnown && typeof m.sn === 'number') {
-        if (m.sn >= recSnStart && m.sn <= recSnEnd) { kept.push(recChunks[i]); continue; }
-        const dist = m.sn < recSnStart ? recSnStart - m.sn : m.sn - recSnEnd;
-        if (dist < bestDist) { bestDist = dist; bestIdx = i; }
-        continue;
-      }
-      if (typeof m.start !== 'number' || typeof m.duration !== 'number') { kept.push(recChunks[i]); continue; }
-      const end = m.start + m.duration;
-      if (end > recWinStart && m.start <= winEnd) { kept.push(recChunks[i]); continue; }
-      const dist = end <= recWinStart ? recWinStart - end : m.start - winEnd;
-      if (dist < bestDist) { bestDist = dist; bestIdx = i; }
-    }
-    if (!kept.length && bestIdx >= 0) kept.push(recChunks[bestIdx]);
-    chunks = kept;
-  }
-  if (!chunks.length) { recChunks = []; recChunkMeta = []; recBytes = 0; return; }
   try {
-    const blob = new Blob(chunks, { type: recMime || 'video/webm' });
+    const blob = new Blob(recChunks, { type: recMime || 'video/webm' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -1329,12 +1223,11 @@ function recDownloadPart(isFinal) {
     setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) { /* already revoked */ } }, 5000);
   } catch (e) { /* download failed — recording itself already ended */ }
   recChunks = [];
-  recChunkMeta = [];
   recBytes = 0;
 }
 function recFinishStop() {
   // Runs from MediaRecorder.onstop (after the final chunk arrives).
-  recDownloadPart(true);
+  recDownloadPart();
   recStream = null;
   recChannel = null;
   const reason = recStopReason;
@@ -1344,26 +1237,17 @@ function recFinishStop() {
   else if (reason === 'stop') setStatus(S('recSaved'));
   else if (reason === 'error') setStatus(S('recFail'), true);
 }
-function recSegAddChunk(chunk, start, duration, sn) {
+function recSegAddChunk(chunk) {
   // Shared by the v3 FRAG_LOADED path and the polling path: append
   // one segment, update size, and split into a new part at the
-  // same ~250 MB / 15 min limits as v1. v5: record the fragment's
-  // video-timeline interval alongside it (null when unknown) so
-  // recDownloadPart can trim the part to the wanted window. v6:
-  // also record the fragment's sequence number (null when
-  // unknown) — the primary window anchor in recDownloadPart.
-  // `start` must already be in corrected media time (see
-  // recFragQueue / recSegPlaceOnTimeline); polling callers pass
-  // media-time starts too.
+  // same ~250 MB / 15 min limits as v1.
   try {
     const size = (chunk && typeof chunk.byteLength === 'number') ? chunk.byteLength
       : (chunk && typeof chunk.size === 'number') ? chunk.size : 0;
     recChunks.push(chunk);
-    recChunkMeta.push(((typeof start === 'number' && typeof duration === 'number') || (typeof sn === 'number'))
-      ? { start: (typeof start === 'number') ? start : null, duration: (typeof duration === 'number') ? duration : null, sn: (typeof sn === 'number') ? sn : null } : null);
     recBytes += size;
     if (recBytes >= REC_PART_MAX_BYTES || Date.now() - recPartStartedAt >= REC_PART_MAX_MS) {
-      recDownloadPart(false);
+      recDownloadPart();
       recPart += 1;
       recPartStartedAt = Date.now();
     }
@@ -1396,18 +1280,6 @@ function recStopSegment(reason) {
   // loop, detach the FRAG_LOADED listener, download whatever was
   // collected, and report like v1.
   if (!recSegActive) return;
-  // v5: close the wanted window at the Stop moment, before the
-  // flush — the flush may admit the fragment playing at stop, and
-  // the final download trims everything to [recWinStart, recWinEnd].
-  recWinEnd = recFragNow();
-  // v6: re-measure the anchor at Stop and take the sn playing at
-  // Stop — the window's end anchor. A small re-measured delta
-  // (<=15s from the Record value) is adopted; a wild one is
-  // ignored so the trim cannot jump. The download then keeps
-  // exactly [recSnStart, recSnEnd] (see recDownloadPart).
-  const dStop = recFragCalibrateDelta();
-  if (dStop !== null && (recFragDelta === null || Math.abs(dStop - recFragDelta) <= 15)) recFragDelta = dStop;
-  recSnEnd = recFragPlayingSn(recWinEnd);
   // v4: flush first, while the listener/queue still exist — only
   // fragments already released (i.e. actually seen) are kept, plus
   // the fragment playing at stop time so a very short recording is
@@ -1418,12 +1290,7 @@ function recStopSegment(reason) {
   recSegPolling = false;
   recSegSeq++;
   if (recSegTimer) { clearTimeout(recSegTimer); recSegTimer = null; }
-  recDownloadPart(true);
-  recWinStart = null;
-  recWinEnd = null;
-  recFragDelta = null;
-  recSnStart = null;
-  recSnEnd = null;
+  recDownloadPart();
   recChannel = null;
   updateRecBtn();
   if (reason === 'change') setStatus(S('recStoppedNewChannel'));
@@ -1494,12 +1361,6 @@ function startRecording() {
   recStream = stream;
   recChannel = currentChannel;
   recChunks = [];
-  recChunkMeta = [];
-  recWinStart = null; // v5: v1 is exact in time already — no trimming
-  recWinEnd = null;
-  recFragDelta = null;
-  recSnStart = null;
-  recSnEnd = null;
   recBytes = 0;
   recPart = 1;
   recStartedAt = Date.now();
@@ -1508,10 +1369,9 @@ function startRecording() {
     if (e && e.data && e.data.size) {
       recV1GotData = true;
       recChunks.push(e.data);
-      recChunkMeta.push(null); // v5: v1 blobs are untimed — always kept
       recBytes += e.data.size;
       if (recBytes >= REC_PART_MAX_BYTES || Date.now() - recPartStartedAt >= REC_PART_MAX_MS) {
-        recDownloadPart(false);
+        recDownloadPart();
         recPart += 1;
         recPartStartedAt = Date.now();
       }
@@ -1589,74 +1449,17 @@ function recPickVariant(masterText, masterUrl) {
   return best;
 }
 function recParseMedia(text, baseUrl) {
-  if (text.indexOf('#EXT-X-KEY') !== -1) return { encrypted: true, segments: [], durations: [], target: 6, mediaSequence: null };
-  if (text.indexOf('#EXT-X-MAP') !== -1) return { fmp4: true, segments: [], durations: [], target: 6, mediaSequence: null };
+  if (text.indexOf('#EXT-X-KEY') !== -1) return { encrypted: true, segments: [], target: 6 };
+  if (text.indexOf('#EXT-X-MAP') !== -1) return { fmp4: true, segments: [], target: 6 };
   const targetMatch = text.match(/#EXT-X-TARGETDURATION:\s*(\d+)/);
   const target = targetMatch ? parseInt(targetMatch[1], 10) : 6;
-  // v6: the first segment's sequence number, so polling chunks
-  // carry an sn too and the sn-range trim can apply to them.
-  const seqMatch = text.match(/#EXT-X-MEDIA-SEQUENCE:\s*(\d+)/);
-  const mediaSequence = seqMatch ? parseInt(seqMatch[1], 10) : null;
   const segments = [];
-  const durations = []; // v5: EXTINF duration per segment, aligned with segments (null when absent)
-  let pendingDur = null;
   text.split(/\r?\n/).forEach((raw) => {
     const line = (raw || '').trim();
-    if (!line) return;
-    if (line.charAt(0) === '#') {
-      const dm = line.match(/^#EXTINF:\s*([\d.]+)/);
-      if (dm) pendingDur = parseFloat(dm[1]);
-      return;
-    }
+    if (!line || line.charAt(0) === '#') return;
     segments.push(recResolveUrl(line, baseUrl));
-    durations.push((typeof pendingDur === 'number' && pendingDur > 0) ? pendingDur : null);
-    pendingDur = null;
   });
-  return { encrypted: false, fmp4: false, segments, durations, target: target || 6, mediaSequence };
-}
-// v5: place polling segments on the video timeline. The playlist
-// tail ends at the live edge; the edge in video time is roughly
-// currentTime + live delay. Returns [{url, start, duration, sn}]
-// for the given segments (in playlist order), or null when the edge
-// cannot be measured — callers then keep the segments un-timed
-// (they are still trimmed by the download filter only if timed).
-function recSegPlaceOnTimeline(parsed, idxList) {
-  // idxList: indices into parsed.segments, in playlist order (the
-  // tail). v6: the sn of a segment is mediaSequence + its ORIGINAL
-  // playlist index — the subset position alone would be wrong.
-  try {
-    const t = recFragNow();
-    if (t === null) return null;
-    const idxs = (idxList && idxList.length) ? idxList : parsed.segments.map((_, i) => i);
-    // v6: the edge in MEDIA time. The seekable end is already
-    // media time; the live-delay estimate is media time too now
-    // (see recFragLiveDelayMs). Placed starts are media-time
-    // starts, so the download filter can compare them to the
-    // window directly.
-    let edge = null;
-    try {
-      if (video && video.seekable && video.seekable.length) {
-        const e2 = video.seekable.end(video.seekable.length - 1);
-        if (typeof e2 === 'number' && !isNaN(e2)) edge = e2;
-      }
-    } catch (e) { edge = null; }
-    if (edge === null) {
-      let delayMs = recLiveDelayMs;
-      if (typeof delayMs !== 'number') delayMs = recFragLiveDelayMs();
-      if (typeof delayMs !== 'number') delayMs = 30000; // typical live delay; best estimate
-      edge = t + delayMs / 1000;
-    }
-    const target = parsed.target || 6;
-    const out = [];
-    let end = edge; // end of the last segment in the list
-    for (let k = idxs.length - 1; k >= 0; k--) {
-      const i = idxs[k];
-      const dur = (typeof parsed.durations[i] === 'number') ? parsed.durations[i] : target;
-      out.unshift({ url: parsed.segments[i], start: end - dur, duration: dur, sn: (typeof parsed.mediaSequence === 'number') ? parsed.mediaSequence + i : null });
-      end -= dur;
-    }
-    return out;
-  } catch (e) { return null; }
+  return { encrypted: false, fmp4: false, segments, target: target || 6 };
 }
 async function recSegFetchNew(mediaUrl, seq) {
   // One poll: re-fetch the media playlist and download every .ts
@@ -1672,33 +1475,24 @@ async function recSegFetchNew(mediaUrl, seq) {
   // file would contain content from hours before the user pressed
   // Record. The tail slides forward with the playlist, so polling
   // still catches every new segment.
-  const tsIdx = [];
-  parsed.segments.forEach((u, i) => { if (u.toLowerCase().indexOf('.ts') !== -1) tsIdx.push(i); });
-  const tailIdx = tsIdx.slice(-recSegTailCount(parsed.target));
-  // v5: place the tail on the video timeline and drop segments
-  // that end before the wanted window even starts — they are the
-  // "before" padding. Segments are kept timed so the final
-  // download can also trim the "after" side.
-  const placed = recSegPlaceOnTimeline(parsed, tailIdx);
-  const fresh = tailIdx.filter((i) => !recSegSeen.has(parsed.segments[i]));
-  for (const i of fresh) {
+  const tail = parsed.segments.filter((u) => u.toLowerCase().indexOf('.ts') !== -1).slice(-recSegTailCount(parsed.target));
+  const fresh = tail.filter((u) => !recSegSeen.has(u));
+  for (const u of fresh) {
     if (seq !== recSegSeq || !recSegActive) return;
-    let start = null;
-    let dur = null;
-    let sn = null;
-    if (placed) {
-      const p = placed[tailIdx.indexOf(i)];
-      if (p) { start = p.start; dur = p.duration; sn = p.sn; }
-      // Entirely before the window: never download it.
-      if (recWinStart !== null && start !== null && dur !== null && start + dur <= recWinStart) { recSegSeen.add(parsed.segments[i]); continue; }
-    }
-    const res = await fetch(parsed.segments[i]);
+    const res = await fetch(u);
     if (!res || !res.ok) continue; // skip one bad segment, keep the rest
     const buf = await res.arrayBuffer();
     if (seq !== recSegSeq || !recSegActive) return;
     if (!buf || !buf.byteLength) continue;
-    recSegSeen.add(parsed.segments[i]);
-    recSegAddChunk(buf, start, dur, sn);
+    recSegSeen.add(u);
+    recChunks.push(buf);
+    recBytes += buf.byteLength;
+    if (recBytes >= REC_PART_MAX_BYTES || Date.now() - recPartStartedAt >= REC_PART_MAX_MS) {
+      recDownloadPart();
+      recPart += 1;
+      recPartStartedAt = Date.now();
+    }
+    updateRecBtn();
   }
   return parsed.target;
 }
@@ -1733,133 +1527,32 @@ function recFragNow() {
   } catch (e) { return null; }
 }
 function recFragLiveDelayMs() {
-  // Live edge minus picture position, in ms, in MEDIA time (the
-  // video element's timeline), or null if unknowable. v6: the
-  // fragment timeline and the media timeline can differ by a
-  // constant delta (recFragDelta), so liveSyncPosition (fragment
-  // time) must be converted with the delta before it is compared
-  // to currentTime. The seekable end is already in media time
-  // and is preferred.
+  // Live edge minus picture position, in ms, or null if unknowable.
+  // Guarded: hls.liveSyncPosition and video.seekable may not exist.
   try {
     const t = recFragNow();
     if (t === null) return null;
     let edge = null;
-    try {
-      if (video && video.seekable && video.seekable.length) {
-        const e2 = video.seekable.end(video.seekable.length - 1);
-        if (typeof e2 === 'number' && !isNaN(e2)) edge = e2;
-      }
-    } catch (e) { edge = null; }
+    try { if (typeof hls !== 'undefined' && hls && typeof hls.liveSyncPosition === 'number' && !isNaN(hls.liveSyncPosition)) edge = hls.liveSyncPosition; } catch (e) { edge = null; }
     if (edge === null) {
-      try { if (typeof hls !== 'undefined' && hls && typeof hls.liveSyncPosition === 'number' && !isNaN(hls.liveSyncPosition)) edge = hls.liveSyncPosition - (recFragDelta || 0); } catch (e) { edge = null; }
+      try {
+        if (video && video.seekable && video.seekable.length) {
+          const e2 = video.seekable.end(video.seekable.length - 1);
+          if (typeof e2 === 'number' && !isNaN(e2)) edge = e2;
+        }
+      } catch (e) { edge = null; }
     }
     if (edge === null) return null;
     const d = (edge - t) * 1000;
     return (d > 0 && d < 120000) ? d : null;
   } catch (e) { return null; }
 }
-// v6: timeline-anchor calibration. On real streams the fragment
-// timeline (frag.start) and the media timeline (video.currentTime)
-// can differ by a constant offset — the user's v5 file was exactly
-// 45s long but started ~15s early and missed ~15s at the end,
-// i.e. frag.start ran ~15s AHEAD of currentTime for the same
-// content. v3-v5 compared the two directly, so every release and
-// trim decision was shifted by that offset. recFragDelta is that
-// offset in seconds: fragment time minus media time (+15 in the
-// user's case). It is measured from the live edge, the one instant
-// that exists in both timelines: the end of the newest playlist
-// fragment (fragment time) and video.seekable.end (media time).
-// Fallback: liveSyncPosition (fragment time) minus currentTime —
-// that also includes the player's lag behind live sync, so it is
-// only used when the seekable range is unavailable. Clamped to
-// +/-120s; a wild value means "unknown", never a shifted file.
-function recFragLevelFrags() {
-  // The fragments hls.js currently holds for the active level
-  // (guarded — this is internal hls.js state and may be absent),
-  // or null. Same enumeration as recFragBackfill.
-  try {
-    const lv = (typeof hls !== 'undefined' && hls && hls.levels) ? hls.levels : null;
-    if (!lv || !lv.length) return null;
-    let idx = -1;
-    try { if (typeof hls.currentLevel === 'number' && hls.currentLevel >= 0 && hls.currentLevel < lv.length) idx = hls.currentLevel; } catch (e) { idx = -1; }
-    const order = idx >= 0 ? [idx].concat(lv.map((_, i) => i).filter((i) => i !== idx)) : lv.map((_, i) => i);
-    for (const i of order) {
-      const det = lv[i] && lv[i].details;
-      if (det && det.fragments && det.fragments.length) return det.fragments;
-    }
-  } catch (e) { /* no level fragments */ }
-  return null;
-}
-function recFragCalibrateDelta() {
-  try {
-    // Method A: playlist edge vs seekable edge — the same instant,
-    // in the two timelines.
-    const frags = recFragLevelFrags();
-    let edgeFrag = null;
-    if (frags && frags.length) {
-      const last = frags[frags.length - 1];
-      if (last && typeof last.start === 'number' && typeof last.duration === 'number') edgeFrag = last.start + last.duration;
-    }
-    let edgeMedia = null;
-    try {
-      if (video && video.seekable && video.seekable.length) {
-        const e2 = video.seekable.end(video.seekable.length - 1);
-        if (typeof e2 === 'number' && !isNaN(e2)) edgeMedia = e2;
-      }
-    } catch (e) { edgeMedia = null; }
-    if (edgeFrag !== null && edgeMedia !== null) {
-      const d = edgeFrag - edgeMedia;
-      if (isFinite(d) && Math.abs(d) <= 120) return d;
-      return null;
-    }
-    // Method B: liveSyncPosition (fragment time) minus currentTime
-    // (media time). Includes the player's lag behind live sync, so
-    // it is a rougher anchor — only when the seekable range is gone.
-    const t = recFragNow();
-    if (t !== null) {
-      let live = null;
-      try { if (typeof hls !== 'undefined' && hls && typeof hls.liveSyncPosition === 'number' && !isNaN(hls.liveSyncPosition)) live = hls.liveSyncPosition; } catch (e) { live = null; }
-      if (live !== null) {
-        const d = live - t;
-        if (isFinite(d) && Math.abs(d) <= 120) return d;
-      }
-    }
-  } catch (e) { /* calibration is best-effort */ }
-  return null;
-}
-function recFragCorrStart(start) {
-  // A fragment-timeline start converted to media time (or null).
-  // With no measured delta this is the identity — v5 behaviour.
-  return (typeof start === 'number') ? start - (recFragDelta || 0) : null;
-}
-function recFragPlayingSn(t) {
-  // sn of the fragment actually playing at media time t, or null.
-  // Uses corrected starts, so it is right even when the fragment
-  // timeline runs ahead of / behind currentTime.
-  try {
-    if (t === null) return null;
-    const frags = recFragLevelFrags();
-    if (!frags) return null;
-    for (const f of frags) {
-      if (!f || (f.type && f.type !== 'main')) continue;
-      const cs = recFragCorrStart((typeof f.start === 'number') ? f.start : null);
-      const dur = (typeof f.duration === 'number') ? f.duration : null;
-      if (cs === null || dur === null) continue;
-      if (t >= cs && t < cs + dur) return (typeof f.sn === 'number') ? f.sn : null;
-    }
-  } catch (e) { /* best-effort */ }
-  return null;
-}
 function recFragQueue(chunk, sn, start, duration) {
   // Insert one loaded fragment into the pending queue, kept sorted
   // by playback start (then sn) so release is always in order even
-  // when the backfill and FRAG_LOADED interleave. v6: the stored
-  // start is the CORRECTED (media-time) start — frag.start minus
-  // recFragDelta — so the release gate compares like with like.
-  // Untimed fragments keep the live-delay release fallback.
-  const cs = recFragCorrStart(start);
-  const releaseAt = (cs === null && recLiveDelayMs !== null) ? Date.now() + recLiveDelayMs : null;
-  recFragPending.push({ chunk, sn, start: cs, duration, releaseAt });
+  // when the backfill and FRAG_LOADED interleave.
+  const releaseAt = (start === null && recLiveDelayMs !== null) ? Date.now() + recLiveDelayMs : null;
+  recFragPending.push({ chunk, sn, start, duration, releaseAt });
   recFragPending.sort((a, b) => {
     const sa = (typeof a.start === 'number') ? a.start : 1e9;
     const sb = (typeof b.start === 'number') ? b.start : 1e9;
@@ -1884,7 +1577,7 @@ function recFragReleaseDue() {
       else if (typeof p.releaseAt === 'number') due = now >= p.releaseAt;
       else due = true; // no timing info at all: release, don't stall forever
       if (!due) break;
-      recSegAddChunk(p.chunk, p.start, p.duration, p.sn);
+      recSegAddChunk(p.chunk);
       i++;
     }
     if (i) recFragPending.splice(0, i);
@@ -1909,7 +1602,7 @@ function recFragFlushOnStop() {
       }
     }
     if (idx < 0) idx = 0;
-    recSegAddChunk(recFragPending[idx].chunk, recFragPending[idx].start, recFragPending[idx].duration, recFragPending[idx].sn);
+    recSegAddChunk(recFragPending[idx].chunk);
     recFragPending.splice(idx, 1);
   } catch (e) { /* stop must never fail */ }
 }
@@ -1947,17 +1640,7 @@ async function recFragBackfill(seq) {
         if (f.decryptdata && f.decryptdata.uri) continue;
         const start = (typeof f.start === 'number') ? f.start : null;
         const dur = (typeof f.duration === 'number') ? f.duration : null;
-        // v6: compare CORRECTED starts to the picture position.
-        const cs = recFragCorrStart(start);
-        if (t !== null && cs !== null && dur !== null && cs + dur <= t) continue;
-        // v5: backfill is for fragments the player already buffered
-        // (~30s ahead at most). A DVR playlist lists hours of
-        // future fragments (Russia Today: 12h) — fetching all of
-        // them would queue content far outside the wanted window
-        // and take forever. Only take fragments starting within
-        // 90s of the Record moment; later ones arrive via
-        // FRAG_LOADED anyway, under the same time gate.
-        if (cs !== null && recWinStart !== null && cs > recWinStart + 90) continue;
+        if (t !== null && start !== null && dur !== null && start + dur <= t) continue;
         const sn = (typeof f.sn === 'number') ? f.sn : null;
         const key = u || ('sn:' + sn + ':' + start);
         if (recSegSeen.has(key)) continue;
@@ -2017,26 +1700,14 @@ async function startSegmentRecording(url) {
   recFragHandler = null;
   recFragPending = [];
   recLiveDelayMs = null;
-  recFragDelta = null;
-  recSnStart = null;
-  recSnEnd = null;
   recMime = 'video/mp2t';
   recExt = 'ts';
   recChannel = currentChannel;
   recChunks = [];
-  recChunkMeta = [];
   recBytes = 0;
   recPart = 1;
   recStartedAt = Date.now();
   recPartStartedAt = recStartedAt;
-  // v5: open the wanted window at the Record moment, in video time.
-  recWinStart = recFragNow();
-  recWinEnd = null;
-  // v6: calibrate the timeline anchor BEFORE any fragment is
-  // queued, and take the sn playing at Record — the window's start
-  // anchor. Both are re-checked at Stop (see recStopSegment).
-  recFragDelta = recFragCalibrateDelta();
-  recSnStart = recFragPlayingSn(recWinStart);
   updateRecBtn();
   setStatus(S('recSegmentMode') + ' — ' + (recChannel ? recChannel.name : ''));
   let fragHls = null;
@@ -2066,10 +1737,8 @@ async function startSegmentRecording(url) {
         // every fragment the player loads after it.
         let t = null;
         try { t = (video && typeof video.currentTime === 'number' && !isNaN(video.currentTime)) ? video.currentTime : null; } catch (e) { t = null; }
-        // v6: compare CORRECTED starts to the picture position.
         if (t !== null && typeof frag.start === 'number' && typeof frag.duration === 'number') {
-          const cs = recFragCorrStart(frag.start);
-          if (cs !== null && cs + frag.duration <= t) return;
+          if (frag.start + frag.duration <= t) return;
         }
         const payload = d.payload;
         // Duck-typed, not instanceof: hls.js may hand over a buffer
@@ -2103,21 +1772,8 @@ async function startSegmentRecording(url) {
     // v4: measure the live delay once, start the release ticker,
     // and backfill the fragments hls.js already buffered before
     // Record was pressed (FRAG_LOADED never fires for those).
-    // v6: the ticker also re-measures the timeline anchor every
-    // ~5s; a small correction (<=15s) is adopted, a wild one is
-    // ignored so the release cannot jump mid-recording.
     recLiveDelayMs = recFragLiveDelayMs();
-    let recFragTickCount = 0;
-    recFragReleaseTimer = setInterval(() => {
-      try {
-        recFragReleaseDue();
-        recFragTickCount++;
-        if (recFragTickCount % 10 === 0) {
-          const d = recFragCalibrateDelta();
-          if (d !== null && (recFragDelta === null || Math.abs(d - recFragDelta) <= 15)) recFragDelta = d;
-        }
-      } catch (e) { /* never break playback */ }
-    }, 500);
+    recFragReleaseTimer = setInterval(() => { try { recFragReleaseDue(); } catch (e) { /* never break playback */ } }, 500);
     recFragBackfill(seq);
     // No fragment within ~10s (player stalled, or hls.js already
     // buffered everything it needs): do NOT blindly fall back to
@@ -2188,31 +1844,17 @@ async function startSegmentPolling(url, seq) {
     // never the whole list. Russia Today's media playlist holds
     // ~10,800 segments (12 hours of DVR); downloading all of them
     // used to produce a file of completely different content.
-    // v5: place the tail on the video timeline and skip segments
-    // that end before the wanted window — the tail straddles the
-    // Record moment, and its older half is pure "before" padding.
-    const tailIdx = [];
-    parsed.segments.forEach((u, i) => { if (u.toLowerCase().indexOf('.ts') !== -1) tailIdx.push(i); });
-    const tail = tailIdx.slice(-recSegTailCount(parsed.target));
-    const placed = recSegPlaceOnTimeline(parsed, tail);
-    for (const i of tail) {
+    for (const u of mediaSegs.slice(-recSegTailCount(parsed.target))) {
       if (seq !== recSegSeq || !recSegActive) return;
-      const u = parsed.segments[i];
-      let start = null;
-      let dur = null;
-      let sn = null;
-      if (placed) {
-        const p = placed[tail.indexOf(i)];
-        if (p) { start = p.start; dur = p.duration; sn = p.sn; }
-        if (recWinStart !== null && start !== null && dur !== null && start + dur <= recWinStart) { recSegSeen.add(u); continue; }
-      }
       const res = await fetch(u);
       if (!res || !res.ok) continue;
       const buf = await res.arrayBuffer();
       if (seq !== recSegSeq || !recSegActive) return;
       if (!buf || !buf.byteLength) continue;
       recSegSeen.add(u);
-      recSegAddChunk(buf, start, dur, sn);
+      recChunks.push(buf);
+      recBytes += buf.byteLength;
+      updateRecBtn();
     }
     if (!recChunks.length) throw new Error('no segments downloaded');
     recSegSchedule(playlistUrl, seq, Math.max(2000, (parsed.target || 6) * 1000));
@@ -2224,12 +1866,6 @@ async function startSegmentPolling(url, seq) {
     recSegSeq++;
     if (recSegTimer) { clearTimeout(recSegTimer); recSegTimer = null; }
     recChunks = [];
-    recChunkMeta = [];
-    recWinStart = null;
-    recWinEnd = null;
-    recFragDelta = null;
-    recSnStart = null;
-    recSnEnd = null;
     recBytes = 0;
     recChannel = null;
     updateRecBtn();
