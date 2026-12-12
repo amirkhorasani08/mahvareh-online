@@ -4,3 +4,4 @@ dist/
 tgcloud/lib/owner.js
 media-generation-*.json
 android/build/
+android-tv/build/

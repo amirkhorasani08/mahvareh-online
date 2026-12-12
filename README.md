@@ -13,6 +13,17 @@
 > **پخش زنده‌ی شبکه‌های ماهواره‌ای — بدون دیش، فقط با اینترنت.**
 > بیش از ۲۰٬۰۰۰ شبکه‌ی تلویزیونی زنده از ۱۸۵+ کشور، مستقیم توی مرورگر. رایگان و متن‌باز — بدون نصب، بدون ثبت‌نام.
 
+## 📲 دانلود اپ‌ها · Download apps
+
+| | |
+| --- | --- |
+| 📱 Android | [mahvareh-online.apk](https://github.com/amirkhorasani08/mahvareh-online/releases/latest/download/mahvareh-online.apk) |
+| 📺 Android TV | [mahvareh-tv.apk](https://github.com/amirkhorasani08/mahvareh-online/releases/latest/download/mahvareh-tv.apk) |
+| 🌐 Web app (PWA) | [https://amirkhorasani08.github.io/mahvareh-online/app/](https://amirkhorasani08.github.io/mahvareh-online/app/) |
+| 🖥️ TV web app | [https://amirkhorasani08.github.io/mahvareh-online/tv/](https://amirkhorasani08.github.io/mahvareh-online/tv/) |
+
+📖 راهنمای کامل: [فارسی](APPS.fa.md) · [English](APPS.md) · [العربية](APPS.ar.md) · [Español](APPS.es.md)
+
 ## 🔗 لینک‌ها
 
 |  |  |
