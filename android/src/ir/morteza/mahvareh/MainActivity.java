@@ -46,8 +46,8 @@ import java.util.Map;
  *  - real fullscreen video, back button, picture-in-picture.
  */
 public class MainActivity extends Activity {
-    static final String APP_URL = "https://morteza08.github.io/mahvareh-online/app/?android=1";
-    static final String APP_HOST = "morteza08.github.io";
+    static final String APP_URL = "https://amirkhorasani08.github.io/mahvareh-online/app/?android=1";
+    static final String APP_HOST = "amirkhorasani08.github.io";
 
     private WebView web;
     private FrameLayout root;
