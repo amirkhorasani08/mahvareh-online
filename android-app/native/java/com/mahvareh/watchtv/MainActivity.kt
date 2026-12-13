@@ -259,6 +259,11 @@ class MainActivity : BridgeActivity() {
 
         val container = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
+            // Never steal touches: inline phone playback places this
+            // ABOVE the WebView in exactly the video rect, and taps
+            // must fall through to the page (fullscreen button etc.).
+            isClickable = false
+            isFocusable = false
             visibility = View.GONE
             layoutParams = buildParentLayoutParams(
                 parent = parent,
@@ -344,6 +349,7 @@ class MainActivity : BridgeActivity() {
         height: Int,
         visible: Boolean,
         fullscreen: Boolean,
+        behindWebView: Boolean = true,
     ) {
         runOnUiThread {
             val container = playerContainer ?: return@runOnUiThread
@@ -385,6 +391,23 @@ class MainActivity : BridgeActivity() {
                 container.clipToOutline = true
             }
             container.layoutParams = lp
+            // Inline phone playback: native view ABOVE the WebView in
+            // exactly the video rect. Behind a transparent WebView the
+            // TextureView composited black on Reza's Nokia (2026-12-13)
+            // even though ExoPlayer reported playing. Fullscreen/TV
+            // stay behind so WebView controls overlay the video.
+            val webView = bridge?.webView
+            if (webView != null && webView.parent === parent) {
+                val targetIndex = if (behindWebView) {
+                    parent.indexOfChild(webView)
+                } else {
+                    parent.childCount - 1
+                }
+                if (parent.indexOfChild(container) != targetIndex) {
+                    parent.removeView(container)
+                    parent.addView(container, targetIndex.coerceIn(0, parent.childCount))
+                }
+            }
             container.visibility = View.VISIBLE
             container.requestLayout()
             if (fullscreen || isAndroidTv) {

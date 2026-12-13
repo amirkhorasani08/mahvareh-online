@@ -1411,6 +1411,11 @@ function hideEmbedPlayer() {
 }
 
 let nativePlaying = false;
+let nativeWatchdog = null;
+function clearNativeWatchdog() { if (nativeWatchdog) { clearTimeout(nativeWatchdog); nativeWatchdog = null; } }
+let NATIVE_FIRST_FRAME_TIMEOUT_MS = 8000;
+let nativeFirstFrameSeen = false;
+let nativeFallbackSeq = -1;
 function hasNativePlayer() {
   return typeof window !== 'undefined' && !!window.NativeTv && window.NativeTv.isNative();
 }
@@ -1426,6 +1431,8 @@ function resetPlayer() {
   invalidateActiveLoad();
   hideEmbedPlayer();
   nativePlaying = false;
+  nativeFirstFrameSeen = false;
+  clearNativeWatchdog();
   try {
     if (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList) {
       document.documentElement.classList.remove('native-playing');
@@ -1812,9 +1819,24 @@ function beginLoad(url, seq, nativeSrc) {
 // the TV browser supports it, hls.js elsewhere, direct otherwise.
 // Shared by play() (the master URL) and cycleQuality() (a variant
 // URL, or the master URL for Auto).
-function loadStream(url, seq) {
+function fallbackToWebPlayback(url, seq) {
+  if (seq !== playSeq || nativeFallbackSeq === seq) return;
+  nativeFallbackSeq = seq;
+  clearNativeWatchdog();
+  nativePlaying = false;
+  nativeFirstFrameSeen = false;
+  try {
+    if (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList) {
+      document.documentElement.classList.remove('native-playing');
+    }
+  } catch (e) { /* stub */ }
+  if (hasNativePlayer()) window.NativeTv.stop();
+  loadStream(url, seq, true);
+}
+
+function loadStream(url, seq, forceWeb) {
   clearNativeAttempt();
-  if (hasNativePlayer()) {
+  if (hasNativePlayer() && !forceWeb) {
     nativePlaying = true;
     try {
       if (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList) {
@@ -1830,9 +1852,13 @@ function loadStream(url, seq) {
       audioOnly: isRadio,
       isTv: true,
       bounds: { x: 0, y: 0, width: 0, height: 0, visible: !isRadio, fullscreen: true, behindWebView: true },
-    }).catch(() => {
-      if (seq === playSeq && currentFail) currentFail(S('playFail'));
-    });
+    }).catch(() => { fallbackToWebPlayback(url, seq); });
+    nativeFirstFrameSeen = false;
+    clearNativeWatchdog();
+    nativeWatchdog = setTimeout(() => {
+      nativeWatchdog = null;
+      if (seq === playSeq && nativePlaying && !nativeFirstFrameSeen) fallbackToWebPlayback(url, seq);
+    }, NATIVE_FIRST_FRAME_TIMEOUT_MS);
     return;
   }
   const isHls = url.toLowerCase().includes('.m3u8');
@@ -2158,6 +2184,8 @@ function setupNativeBridge() {
     }
   });
   window.NativeTv.on('firstFrame', () => {
+    nativeFirstFrameSeen = true;
+    clearNativeWatchdog();
     if (!nativePlaying || !playerOpen || !currentChannel) return;
     if (currentPlaying) currentPlaying();
   });
@@ -2174,8 +2202,8 @@ function setupNativeBridge() {
     }
   });
   window.NativeTv.on('error', () => {
-    if (!nativePlaying || !playerOpen) return;
-    if (currentFail) currentFail(S('playFail'));
+    if (!nativePlaying || !playerOpen || !currentChannel) return;
+    fallbackToWebPlayback(currentChannel.url, playSeq);
   });
   window.NativeTv.on('remoteKey', (ev) => {
     if (!ev || !ev.key) return;

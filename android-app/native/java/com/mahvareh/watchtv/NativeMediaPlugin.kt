@@ -525,7 +525,8 @@ class NativeMediaPlugin : Plugin() {
         val height = data.optInt("height", 0)
         val visible = data.optBoolean("visible", true)
         val fullscreen = data.optBoolean("fullscreen", false)
-        mainActivity?.setPlayerSurfaceBounds(x, y, width, height, visible, fullscreen)
+        val behindWebView = data.optBoolean("behindWebView", true)
+        mainActivity?.setPlayerSurfaceBounds(x, y, width, height, visible, fullscreen, behindWebView)
     }
 
     // --- MediaStore chunked write bridge (for rec-mp4.js) ---

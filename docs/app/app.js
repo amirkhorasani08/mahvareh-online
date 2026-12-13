@@ -1086,6 +1086,16 @@ function clearNativeAttempt() {
 let nativePlaying = false;
 let nativeWatchdog = null;
 function clearNativeWatchdog() { if (nativeWatchdog) { clearTimeout(nativeWatchdog); nativeWatchdog = null; } }
+// First-frame gate: STATE_READY/'playing' alone does NOT prove a
+// picture reached the screen (Reza's Nokia, 2026-12-13: player
+// reported playing, surface stayed black, 15s watchdog had already
+// been cleared by the 'playing' state). Only a rendered first frame
+// (or audio-only, which has no frame) clears the watchdog; without
+// one in NATIVE_FIRST_FRAME_TIMEOUT_MS we fall back to the v1
+// WebView playback path so the channel still plays.
+let NATIVE_FIRST_FRAME_TIMEOUT_MS = 8000;
+let nativeFirstFrameSeen = false;
+let nativeFallbackSeq = -1;
 let nativeBoundsRaf = null;
 let nativeRecActive = false;
 let nativeRecSessionId = null;
@@ -1102,7 +1112,7 @@ function syncNativeBoundsNow() {
     return;
   }
   const b = window.NativeTv.measureElementBounds(videoWrap);
-  window.NativeTv.setBounds({ ...b, visible, fullscreen: false, behindWebView: true });
+  window.NativeTv.setBounds({ ...b, visible, fullscreen: false, behindWebView: false });
 }
 
 function scheduleNativeBoundsSync() {
@@ -1136,6 +1146,7 @@ function resetPlayer() {
   invalidateActiveLoad();
   hideEmbedPlayer();
   nativePlaying = false;
+  nativeFirstFrameSeen = false;
   clearNativeWatchdog();
   try {
     if (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList) {
@@ -3703,10 +3714,25 @@ function startNativeAttempt(url, seq, failMsg, load) {
   });
 }
 
-function loadStream(url, seq) {
+function fallbackToWebPlayback(url, seq) {
+  if (seq !== playSeq || nativeFallbackSeq === seq) return;
+  nativeFallbackSeq = seq;
+  clearNativeWatchdog();
+  nativePlaying = false;
+  nativeFirstFrameSeen = false;
+  try {
+    if (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList) {
+      document.documentElement.classList.remove('native-playing');
+    }
+  } catch (e) { /* stub */ }
+  if (hasNativePlayer()) window.NativeTv.stop();
+  loadStream(url, seq, true);
+}
+
+function loadStream(url, seq, forceWeb) {
   currentStreamUrl = url;
   clearNativeAttempt();
-  if (hasNativePlayer()) {
+  if (hasNativePlayer() && !forceWeb) {
     nativePlaying = true;
     try {
       if (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList) {
@@ -3721,16 +3747,15 @@ function loadStream(url, seq) {
       logo: (currentChannel && currentChannel.logo) || '',
       audioOnly: !!audioOnly,
       isTv: false,
-      bounds: { ...b, visible: !audioOnly, fullscreen: !!pseudoFs, behindWebView: true },
-    }).catch(() => {
-      if (seq === playSeq && currentFail) currentFail(S('playFail'));
-    });
+      bounds: { ...b, visible: !audioOnly, fullscreen: !!pseudoFs, behindWebView: !!pseudoFs },
+    }).catch(() => { fallbackToWebPlayback(url, seq); });
     scheduleNativeBoundsSync();
+    nativeFirstFrameSeen = false;
     clearNativeWatchdog();
     nativeWatchdog = setTimeout(() => {
       nativeWatchdog = null;
-      if (seq === playSeq && nativePlaying && currentFail) currentFail(S('playFail'));
-    }, 15000);
+      if (seq === playSeq && nativePlaying && !nativeFirstFrameSeen) fallbackToWebPlayback(url, seq);
+    }, NATIVE_FIRST_FRAME_TIMEOUT_MS);
     return;
   }
   // proxyMode: the URL is a /p?u=… wrapper — still HLS underneath,
@@ -4256,13 +4281,16 @@ function setupNativeBridge() {
   window.NativeTv.on('stateChange', (ev) => {
     if (!nativePlaying || !currentChannel) return;
     if (ev && ev.state === 'playing') {
-      clearNativeWatchdog();
+      // No watchdog clear here: 'playing' without a rendered frame
+      // is exactly the black-screen case. Audio-only has no frame.
+      if (audioOnly) clearNativeWatchdog();
       if (currentPlaying) currentPlaying();
     } else if (ev && ev.state === 'buffering') {
       setStatus(S('playing'));
     }
   });
   window.NativeTv.on('firstFrame', () => {
+    nativeFirstFrameSeen = true;
     clearNativeWatchdog();
     if (!nativePlaying || !currentChannel) return;
     if (currentPlaying) currentPlaying();
@@ -4280,9 +4308,8 @@ function setupNativeBridge() {
     }
   });
   window.NativeTv.on('error', () => {
-    clearNativeWatchdog();
-    if (!nativePlaying) return;
-    if (currentFail) currentFail(S('playFail'));
+    if (!nativePlaying || !currentChannel) return;
+    fallbackToWebPlayback(currentStreamUrl || currentChannel.url, playSeq);
   });
   window.NativeTv.on('recordingProgress', (ev) => {
     if (!nativeRecActive || !ev) return;

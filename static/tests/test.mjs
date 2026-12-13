@@ -529,8 +529,17 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v28-native-fix', swSrc.includes("CACHE = 'mahvareh-v28-native-fix'"));
+  check('PWA: sw cache bumped to mahvareh-v29-native-fallback', swSrc.includes("CACHE = 'mahvareh-v29-native-fallback'"));
   check('PWA: native-bridge.js precached', swSrc.includes("'./native-bridge.js'"));
+  check('native fallback: first-frame gate + web fallback (phone+tv)',
+    appSrc.includes('NATIVE_FIRST_FRAME_TIMEOUT_MS = 8000')
+    && appSrc.includes('fallbackToWebPlayback(url, seq)')
+    && appSrc.includes('loadStream(url, seq, true)')
+    && tvSrc.includes('fallbackToWebPlayback(url, seq)')
+    && !appSrc.includes("ev.state === 'playing') {\n      clearNativeWatchdog()"));
+  check('native: opaque page, only video area transparent',
+    readFileSync(join(STATIC, 'styles.css'), 'utf-8').includes('html.native-playing .video-wrap,')
+    && !readFileSync(join(STATIC, 'styles.css'), 'utf-8').includes('html.native-playing body'));
   check('subtitles: button hidden in native playback mode',
     appSrc.includes('subtitleBtn.hidden = !dataAccess || isEmbed || nativeActive')
     && appSrc.includes('hasNativePlayer() && subtitleBtn'));
