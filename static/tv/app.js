@@ -722,11 +722,9 @@ async function loadHidden() {
 // and (unless the TV browser plays HLS natively) the no-CORS hosts
 // removed — hls.js cannot play them. Favorites are NOT filtered.
 function visibleRows(rows) {
-  const nativePlayer = typeof window !== 'undefined' && window.NativeTv && window.NativeTv.isNative();
   return rows.filter((c) => {
-    if (hiddenSet.has(c.feed + '|' + c.url)) return false;
-    if (nativePlayer) return true;
     if (c.tier !== 'https') return false;
+    if (hiddenSet.has(c.feed + '|' + c.url)) return false;
     if (!NATIVE_HLS && isNoCorsUrl(c.url)) return false;
     return true;
   });
@@ -1410,16 +1408,6 @@ function hideEmbedPlayer() {
   video.hidden = false;
 }
 
-let nativePlaying = false;
-let nativeWatchdog = null;
-function clearNativeWatchdog() { if (nativeWatchdog) { clearTimeout(nativeWatchdog); nativeWatchdog = null; } }
-let NATIVE_FIRST_FRAME_TIMEOUT_MS = 8000;
-let nativeFirstFrameSeen = false;
-let nativeFallbackSeq = -1;
-function hasNativePlayer() {
-  return typeof window !== 'undefined' && !!window.NativeTv && window.NativeTv.isNative();
-}
-
 // Full reset before every channel switch (same reason as the phone
 // app: a failed load leaves the <video> element in an error state
 // and every later play() rejects until the element is reset).
@@ -1430,17 +1418,6 @@ function resetPlayer() {
   // to the next channel as its own failure.
   invalidateActiveLoad();
   hideEmbedPlayer();
-  nativePlaying = false;
-  nativeFirstFrameSeen = false;
-  clearNativeWatchdog();
-  try {
-    if (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList) {
-      document.documentElement.classList.remove('native-playing');
-    }
-  } catch (e) { /* stub */ }
-  if (hasNativePlayer()) {
-    window.NativeTv.stop();
-  }
   try { video.pause(); } catch (e) { /* already paused */ }
   if (hls) { try { hls.destroy(); } catch (e) { /* already dead */ } hls = null; }
   video.removeAttribute('src');
@@ -1580,13 +1557,6 @@ function tryFullscreenRequest(el, gen, next) {
 
 function toggleFullscreen() {
   if (isFullscreen()) { exitFullscreen(); return; }
-  // When Media3 ExoPlayer is rendering natively behind the transparent
-  // WebView, the video is already full-bleed across the TV screen —
-  // toggle pseudo-fullscreen directly to hide/show controls cleanly.
-  if (hasNativePlayer() && nativePlaying) {
-    enterPseudoFullscreen();
-    return;
-  }
   if (fsPending) {
     // Second press while a request is in flight cancels it.
     fsAttempt++;
@@ -1751,7 +1721,6 @@ async function fetchQualityLevels(masterUrl, seq) {
     if (seq !== playSeq) return; // stale: the user already switched channel
     qualityLevels = parseMasterPlaylist(text, masterUrl);
   } catch (e) {
-    if (seq !== playSeq) return;
     qualityLevels = [];
   }
   if (seq === playSeq) updateQualityBtn();
@@ -1819,48 +1788,8 @@ function beginLoad(url, seq, nativeSrc) {
 // the TV browser supports it, hls.js elsewhere, direct otherwise.
 // Shared by play() (the master URL) and cycleQuality() (a variant
 // URL, or the master URL for Auto).
-function fallbackToWebPlayback(url, seq) {
-  if (seq !== playSeq || nativeFallbackSeq === seq) return;
-  nativeFallbackSeq = seq;
-  clearNativeWatchdog();
-  nativePlaying = false;
-  nativeFirstFrameSeen = false;
-  try {
-    if (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList) {
-      document.documentElement.classList.remove('native-playing');
-    }
-  } catch (e) { /* stub */ }
-  if (hasNativePlayer()) window.NativeTv.stop();
-  loadStream(url, seq, true);
-}
-
-function loadStream(url, seq, forceWeb) {
+function loadStream(url, seq) {
   clearNativeAttempt();
-  if (hasNativePlayer() && !forceWeb) {
-    nativePlaying = true;
-    try {
-      if (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList) {
-        document.documentElement.classList.add('native-playing');
-      }
-    } catch (e) { /* stub */ }
-    const isRadio = !!(currentChannel && currentChannel.feed === 'radio');
-    window.NativeTv.play({
-      url,
-      title: currentChannel ? displayChannelName(currentChannel) : '',
-      subtitle: (currentChannel && currentChannel.group) || '',
-      logo: (currentChannel && currentChannel.logo) || '',
-      audioOnly: isRadio,
-      isTv: true,
-      bounds: { x: 0, y: 0, width: 0, height: 0, visible: !isRadio, fullscreen: true, behindWebView: true },
-    }).catch(() => { fallbackToWebPlayback(url, seq); });
-    nativeFirstFrameSeen = false;
-    clearNativeWatchdog();
-    nativeWatchdog = setTimeout(() => {
-      nativeWatchdog = null;
-      if (seq === playSeq && nativePlaying && !nativeFirstFrameSeen) fallbackToWebPlayback(url, seq);
-    }, NATIVE_FIRST_FRAME_TIMEOUT_MS);
-    return;
-  }
   const isHls = url.toLowerCase().includes('.m3u8');
   const useHls = isHls && !NATIVE_HLS && window.Hls && window.Hls.isSupported();
   // Token + handlers first, resource second (see beginLoad).
@@ -1923,11 +1852,6 @@ function cycleQuality() {
   if (qualityLevels.length <= 1 || !currentChannel) return;
   qualitySel = (qualitySel + 1) % (qualityLevels.length + 1);
   updateQualityBtn();
-  if (hasNativePlayer() && nativePlaying) {
-    const targetHeight = qualitySel === 0 ? 0 : qualityLevels[qualitySel - 1].height;
-    window.NativeTv.setQuality(targetHeight);
-    return;
-  }
   // Reload the player with the chosen variant (or the master URL
   // for Auto). A variant playlist is single-bitrate, so it plays
   // fine on any player — native HLS included.
@@ -2173,61 +2097,6 @@ function detectLang() {
   return 'fa';
 }
 
-function setupNativeBridge() {
-  if (typeof window === 'undefined' || !window.NativeTv) return;
-  window.NativeTv.on('stateChange', (ev) => {
-    if (!nativePlaying || !playerOpen || !currentChannel) return;
-    if (ev && ev.state === 'playing') {
-      if (currentPlaying) currentPlaying();
-    } else if (ev && ev.state === 'buffering') {
-      setPlayerStatus(S('playing'));
-    }
-  });
-  window.NativeTv.on('firstFrame', () => {
-    nativeFirstFrameSeen = true;
-    clearNativeWatchdog();
-    if (!nativePlaying || !playerOpen || !currentChannel) return;
-    if (currentPlaying) currentPlaying();
-  });
-  window.NativeTv.on('tracks', (ev) => {
-    if (!nativePlaying || !playerOpen || !ev || !Array.isArray(ev.levels)) return;
-    const levels = ev.levels
-      .filter((l) => l && Number(l.height) > 0)
-      .map((l) => ({ height: Number(l.height), url: currentChannel ? currentChannel.url : '' }))
-      .sort((a, b) => b.height - a.height);
-    if (levels.length > 1) {
-      qualityLevels = levels;
-      if (qualitySel > qualityLevels.length) qualitySel = 0;
-      updateQualityBtn();
-    }
-  });
-  window.NativeTv.on('error', () => {
-    if (!nativePlaying || !playerOpen || !currentChannel) return;
-    fallbackToWebPlayback(currentChannel.url, playSeq);
-  });
-  window.NativeTv.on('remoteKey', (ev) => {
-    if (!ev || !ev.key) return;
-    if (ev.key === 'CHANNEL_UP' || ev.key === 'CHANNEL_DOWN') {
-      if (!playerOpen || !channels.length) return;
-      const step = ev.key === 'CHANNEL_UP' ? 1 : -1;
-      const curIdx = currentChannel ? channels.findIndex((x) => x.url === currentChannel.url) : lastGridIndex;
-      const nextIdx = ((curIdx >= 0 ? curIdx : 0) + step + channels.length) % channels.length;
-      if (channels[nextIdx]) {
-        lastGridIndex = nextIdx;
-        play(channels[nextIdx]);
-      }
-    } else if (ev.key === 'MEDIA_PLAY_PAUSE' && playerOpen && nativePlaying) {
-      window.NativeTv.togglePlayPause();
-    } else if (ev.key === 'MEDIA_PAUSE' && playerOpen && nativePlaying) {
-      window.NativeTv.pause();
-    } else if (ev.key === 'MEDIA_PLAY' && playerOpen && nativePlaying) {
-      window.NativeTv.resume();
-    } else if (ev.key === 'MEDIA_STOP' && playerOpen) {
-      exitPlayer();
-    }
-  });
-}
-
 (async function init() {
   // Always start at the very top (header whole), never restored
   // mid-page by the WebView.
@@ -2235,10 +2104,6 @@ function setupNativeBridge() {
   applyLang(detectLang());
   sendEvent('app_open');
   if (searchClearBtn) searchClearBtn.hidden = true;
-  if (typeof window !== 'undefined' && window.NativeTv) {
-    setupNativeBridge();
-    try { await window.NativeTv.init(); } catch (e) { /* web fallback */ }
-  }
   await Promise.all([loadHidden(), loadQualityMap()]);
   loadFavorites();
   renderChips();

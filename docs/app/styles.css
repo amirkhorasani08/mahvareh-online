@@ -241,13 +241,3 @@ video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 14px
 /* EPG: current program under the channel name (list + player). */
 .item-epg { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
 .np-epg { margin: 4px 2px 0; font-size: 13px; color: var(--muted); line-height: 1.7; }
-
-/* Native Media3 view is placed ABOVE the WebView in exactly the
-   video rect (inline phone playback), so the page stays fully
-   opaque: whole-page transparency made scrolled content show
-   through the sticky player controls (Reza, 2026-12-13). Only the
-   video area itself is transparent, for the fullscreen/TV
-   behind-WebView placement. */
-html.native-playing .video-wrap,
-html.native-playing .video-wrap.fs-fallback { background: transparent !important; }
-html.native-playing .video-wrap video { opacity: 0 !important; pointer-events: none; }
