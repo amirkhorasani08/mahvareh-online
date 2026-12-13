@@ -1084,6 +1084,8 @@ function clearNativeAttempt() {
 }
 
 let nativePlaying = false;
+let nativeWatchdog = null;
+function clearNativeWatchdog() { if (nativeWatchdog) { clearTimeout(nativeWatchdog); nativeWatchdog = null; } }
 let nativeBoundsRaf = null;
 let nativeRecActive = false;
 let nativeRecSessionId = null;
@@ -1134,6 +1136,7 @@ function resetPlayer() {
   invalidateActiveLoad();
   hideEmbedPlayer();
   nativePlaying = false;
+  clearNativeWatchdog();
   try {
     if (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList) {
       document.documentElement.classList.remove('native-playing');
@@ -3723,6 +3726,11 @@ function loadStream(url, seq) {
       if (seq === playSeq && currentFail) currentFail(S('playFail'));
     });
     scheduleNativeBoundsSync();
+    clearNativeWatchdog();
+    nativeWatchdog = setTimeout(() => {
+      nativeWatchdog = null;
+      if (seq === playSeq && nativePlaying && currentFail) currentFail(S('playFail'));
+    }, 15000);
     return;
   }
   // proxyMode: the URL is a /p?u=… wrapper — still HLS underneath,
@@ -4245,15 +4253,17 @@ function handleInstallDeepLink() {
 
 function setupNativeBridge() {
   if (typeof window === 'undefined' || !window.NativeTv) return;
-  window.NativeTv.on('state', (ev) => {
+  window.NativeTv.on('stateChange', (ev) => {
     if (!nativePlaying || !currentChannel) return;
     if (ev && ev.state === 'playing') {
+      clearNativeWatchdog();
       if (currentPlaying) currentPlaying();
     } else if (ev && ev.state === 'buffering') {
       setStatus(S('playing'));
     }
   });
   window.NativeTv.on('firstFrame', () => {
+    clearNativeWatchdog();
     if (!nativePlaying || !currentChannel) return;
     if (currentPlaying) currentPlaying();
   });
@@ -4270,6 +4280,7 @@ function setupNativeBridge() {
     }
   });
   window.NativeTv.on('error', () => {
+    clearNativeWatchdog();
     if (!nativePlaying) return;
     if (currentFail) currentFail(S('playFail'));
   });

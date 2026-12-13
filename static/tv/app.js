@@ -2149,7 +2149,7 @@ function detectLang() {
 
 function setupNativeBridge() {
   if (typeof window === 'undefined' || !window.NativeTv) return;
-  window.NativeTv.on('state', (ev) => {
+  window.NativeTv.on('stateChange', (ev) => {
     if (!nativePlaying || !playerOpen || !currentChannel) return;
     if (ev && ev.state === 'playing') {
       if (currentPlaying) currentPlaying();

@@ -529,7 +529,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v27-native-player', swSrc.includes("CACHE = 'mahvareh-v27-native-player'"));
+  check('PWA: sw cache bumped to mahvareh-v28-native-fix', swSrc.includes("CACHE = 'mahvareh-v28-native-fix'"));
   check('PWA: native-bridge.js precached', swSrc.includes("'./native-bridge.js'"));
   check('subtitles: button hidden in native playback mode',
     appSrc.includes('subtitleBtn.hidden = !dataAccess || isEmbed || nativeActive')
