@@ -891,16 +891,17 @@ check('TV quality badge: under group in tile DOM, not in name row', (() => {
     tvCss.includes('.player-overlay.controls-hidden .player-bar { display: none; }')
     && tvCss.includes('.player-overlay.controls-hidden .player-exit'));
   // Native layer: Capacitor's BridgeWebChromeClient cancels HTML5
-  // fullscreen instantly; patch-android must subclass it and show
+  // fullscreen instantly; MainActivity.kt must subclass it and show
   // the custom view, with Back exiting it first.
   const patchSrc = readFileSync(join(ROOT, 'android-app', 'scripts', 'patch-android.mjs'), 'utf-8');
-  check('fullscreen: patch-android subclasses BridgeWebChromeClient',
-    patchSrc.includes('new BridgeWebChromeClient(getBridge())')
-    && patchSrc.includes('public void onShowCustomView(View view, CustomViewCallback callback)')
-    && patchSrc.includes('public void onHideCustomView()'));
+  const mainKtSrc = readFileSync(join(ROOT, 'android-app', 'native', 'java', 'com', 'mahvareh', 'watchtv', 'MainActivity.kt'), 'utf-8');
+  check('fullscreen: MainActivity subclasses BridgeWebChromeClient',
+    mainKtSrc.includes('BridgeWebChromeClient(')
+    && mainKtSrc.includes('override fun onShowCustomView(view: View, callback: CustomViewCallback)')
+    && mainKtSrc.includes('override fun onHideCustomView()'));
   check('fullscreen: native Back exits custom view before page routing',
-    patchSrc.indexOf('if (customView != null)') < patchSrc.indexOf('__mahvarehHandleBack')
-    && patchSrc.includes('SYSTEM_UI_FLAG_IMMERSIVE_STICKY'));
+    mainKtSrc.lastIndexOf('if (customView != null)') < mainKtSrc.lastIndexOf('__mahvarehHandleBack')
+    && mainKtSrc.includes('SYSTEM_UI_FLAG_IMMERSIVE_STICKY'));
   // Round 3: no splash at all — plain dark drawables (no logo
   // composite), launch theme without @drawable/splash, Android
   // 12+ system splash with a transparent icon.

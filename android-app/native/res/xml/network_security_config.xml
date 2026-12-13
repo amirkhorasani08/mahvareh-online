@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- IPTV playlists contain public http:// streams (e.g. DarkNama/iptv-org).
+         Permitting cleartext lets Media3 ExoPlayer play them directly on Android & Android TV. -->
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

@@ -409,3 +409,9 @@ body {
 .audio-name { font-family: Vazirmatn, 'SiteHeadings', 'SiteBody', sans-serif; font-weight: 800; font-size: 44px; }
 .np-epg { font-size: 24px; color: var(--muted); }
 .tile-epg { font-size: 20px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 4px; }
+
+/* Native Media3 ExoPlayer renders full-screen behind the transparent TV WebView while playing. */
+html.native-playing,
+html.native-playing body,
+html.native-playing .player-overlay { background: transparent !important; }
+html.native-playing .player-overlay video { opacity: 0 !important; }

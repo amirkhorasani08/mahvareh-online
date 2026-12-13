@@ -544,6 +544,10 @@ function enterPseudoFullscreen() {
   videoWrap.classList.add('fs-fallback');
   try { if (tg && tg.requestFullscreen) tg.requestFullscreen(); } catch (e) { /* optional */ }
   try { if (tg && tg.BackButton) tg.BackButton.show(); } catch (e) { /* optional */ }
+  if (hasNativePlayer() && nativePlaying) {
+    window.NativeTv.setFullscreen(true);
+    scheduleNativeBoundsSync();
+  }
   syncFsBtn();
 }
 
@@ -552,11 +556,19 @@ function exitPseudoFullscreen() {
   videoWrap.classList.remove('fs-fallback');
   try { if (tg && tg.exitFullscreen) tg.exitFullscreen(); } catch (e) { /* optional */ }
   try { if (tg && tg.BackButton) tg.BackButton.hide(); } catch (e) { /* optional */ }
+  if (hasNativePlayer() && nativePlaying) {
+    window.NativeTv.setFullscreen(false);
+    scheduleNativeBoundsSync();
+  }
   syncFsBtn();
 }
 
 async function toggleFullscreen() {
   if (pseudoFs) { exitPseudoFullscreen(); return; }
+  if (hasNativePlayer() && nativePlaying) {
+    enterPseudoFullscreen();
+    return;
+  }
   if (document.fullscreenElement) {
     try { await document.exitFullscreen(); } catch (e) { /* already out */ }
     return;
@@ -646,9 +658,11 @@ async function loadHidden() {
 // filtered here — the server didn't filter them either, and the user
 // chose them explicitly.
 function visibleRows(rows) {
+  const nativePlayer = typeof window !== 'undefined' && window.NativeTv && window.NativeTv.isNative();
   return rows.filter((c) => {
-    if (c.tier !== 'https') return false;
     if (hiddenSet.has(c.feed + '|' + c.url)) return false;
+    if (nativePlayer) return true;
+    if (c.tier !== 'https') return false;
     if (!NATIVE_HLS_CAPABLE && isNoCorsUrl(c.url)) return false;
     return true;
   });
@@ -1069,6 +1083,41 @@ function clearNativeAttempt() {
   if (nativeAttempt) { clearTimeout(nativeAttempt.timer); nativeAttempt = null; }
 }
 
+let nativePlaying = false;
+let nativeBoundsRaf = null;
+let nativeRecActive = false;
+let nativeRecSessionId = null;
+
+function hasNativePlayer() {
+  return typeof window !== 'undefined' && !!window.NativeTv && window.NativeTv.isNative();
+}
+
+function syncNativeBoundsNow() {
+  if (!hasNativePlayer() || !nativePlaying || !videoWrap) return;
+  const visible = !audioOnly && (!idleOverlay || idleOverlay.hidden);
+  if (pseudoFs) {
+    window.NativeTv.setBounds({ x: 0, y: 0, width: 0, height: 0, visible, fullscreen: true, behindWebView: true });
+    return;
+  }
+  const b = window.NativeTv.measureElementBounds(videoWrap);
+  window.NativeTv.setBounds({ ...b, visible, fullscreen: false, behindWebView: true });
+}
+
+function scheduleNativeBoundsSync() {
+  if (!hasNativePlayer() || !nativePlaying) return;
+  if (nativeBoundsRaf != null && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(nativeBoundsRaf);
+  }
+  if (typeof requestAnimationFrame === 'function') {
+    nativeBoundsRaf = requestAnimationFrame(() => {
+      nativeBoundsRaf = null;
+      syncNativeBoundsNow();
+    });
+  } else {
+    syncNativeBoundsNow();
+  }
+}
+
 // Full player reset before every channel switch. Just assigning a new
 // video.src does NOT reliably recover a <video> element whose previous
 // load failed: on iOS (native HLS) the element stays in its error state
@@ -1084,6 +1133,15 @@ function resetPlayer() {
   // had failed. beginLoad() installs fresh, token-guarded handlers.
   invalidateActiveLoad();
   hideEmbedPlayer();
+  nativePlaying = false;
+  try {
+    if (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList) {
+      document.documentElement.classList.remove('native-playing');
+    }
+  } catch (e) { /* stub */ }
+  if (hasNativePlayer()) {
+    window.NativeTv.stop();
+  }
   try { video.pause(); } catch (e) { /* already paused */ }
   if (hls) { try { hls.destroy(); } catch (e) { /* already dead */ } hls = null; }
   video.removeAttribute('src');
@@ -1241,6 +1299,10 @@ if (pipBtn) {
   pipBtn.textContent = '⧉';
   pipBtn.addEventListener('click', async () => {
     try {
+      if (hasNativePlayer() && window.NativeTv.supportsPip()) {
+        await window.NativeTv.enterPip();
+        return;
+      }
       if (document.pictureInPictureElement) {
         await document.exitPictureInPicture();
       } else if (video.requestPictureInPicture) {
@@ -2183,7 +2245,7 @@ function recFileBase() {
   const pad = (n) => String(n).padStart(2, '0');
   return name + '-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes());
 }
-function recIsActive() { return !!recRecorder || recSegActive; }
+function recIsActive() { return !!recRecorder || recSegActive || nativeRecActive; }
 function updateRecBtn() {
   if (!recBtn) return;
   if (recIsActive()) {
@@ -2286,6 +2348,10 @@ function recWebmFixDuration(buf, durationMs) {
   } catch (e) { return null; }
 }
 function recSaveBlob(blob, name) {
+  if (typeof window !== 'undefined' && window.NativeTv && window.NativeTv.supportsMediaStore()) {
+    window.NativeTv.saveBlobToMediaStore(blob, name, (blob && blob.type) || 'video/mp4').catch(() => {});
+    return;
+  }
   try {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -2403,7 +2469,31 @@ function recStopSegment(reason) {
   else if (reason === 'stop') setStatus(S('recSaved'));
   else if (reason === 'error') setStatus(S('recFail'), true);
 }
+function stopNativeRecording(reason) {
+  if (!nativeRecActive) return;
+  const sid = nativeRecSessionId;
+  nativeRecActive = false;
+  nativeRecSessionId = null;
+  if (recTimer) { clearInterval(recTimer); recTimer = null; }
+  recChannel = null;
+  updateRecBtn();
+  if (hasNativePlayer() && sid) {
+    window.NativeTv.stopNativeRecording(sid).then((res) => {
+      if (reason === 'change') setStatus(S('recStoppedNewChannel'));
+      else if (reason === 'error') setStatus(S('recFail'), true);
+      else setStatus(res && res.ok !== false ? S('recSaved') : S('recFail'), !(res && res.ok !== false));
+    }).catch(() => {
+      setStatus(S('recFail'), true);
+    });
+  } else if (reason === 'change') {
+    setStatus(S('recStoppedNewChannel'));
+  } else if (reason === 'stop') {
+    setStatus(S('recSaved'));
+  }
+}
+
 function stopRecording(reason) {
+  if (nativeRecActive) { stopNativeRecording(reason || 'stop'); return; }
   if (recSegActive) { recStopSegment(reason || 'stop'); return; }
   // v4: cancel a pending v1 captureStream retry so it cannot start
   // a recording after the user stopped / changed channel.
@@ -2455,8 +2545,30 @@ function recSegAbortToV1() {
 }
 function startRecording() {
   if (recIsActive()) { stopRecording('stop'); return; }
-  if (!currentChannel || video.paused) { setStatus(S('recNoChannel'), true); return; }
+  const isPlayingNow = nativePlaying || !video.paused;
+  if (!currentChannel || !isPlayingNow) { setStatus(S('recNoChannel'), true); return; }
   const url = currentStreamUrl || (currentChannel && currentChannel.url) || '';
+  if (hasNativePlayer() && nativePlaying) {
+    recChannel = currentChannel;
+    recStartedAt = Date.now();
+    recBytes = 0;
+    nativeRecActive = true;
+    const filename = recFileBase() + '.ts';
+    updateRecBtn();
+    if (recTimer) clearInterval(recTimer);
+    recTimer = setInterval(updateRecBtn, 1000);
+    window.NativeTv.startNativeRecording({ url, filename }).then((res) => {
+      if (!nativeRecActive) return;
+      if (res && res.sessionId) {
+        nativeRecSessionId = res.sessionId;
+      } else {
+        stopNativeRecording('error');
+      }
+    }).catch(() => {
+      stopNativeRecording('error');
+    });
+    return;
+  }
   recSegFirst = false;
   if (url.toLowerCase().includes('.m3u8') && recMp4Capable()) {
     recSegFirst = true;
@@ -3114,6 +3226,13 @@ function setAudioOnly(on) {
   if (!currentChannel) return;
   audioOnly = !!on;
   if (audioBtn) audioBtn.classList.toggle('on', audioOnly);
+  if (hasNativePlayer() && nativePlaying) {
+    if (audioOnly) showAudioOverlay(currentChannel);
+    else hideAudioOverlay();
+    window.NativeTv.setAudioOnly(audioOnly);
+    scheduleNativeBoundsSync();
+    return;
+  }
   if (audioOnly) {
     showAudioOverlay(currentChannel);
     let target = null;
@@ -3452,6 +3571,7 @@ async function fetchQualityLevels(masterUrl, seq) {
     qualityLevels = parseMasterPlaylist(text, masterUrl);
     audioRenditions = parseAudioRenditions(text, masterUrl);
   } catch (e) {
+    if (seq !== playSeq) return;
     qualityLevels = [];
     audioRenditions = [];
   }
@@ -3583,6 +3703,28 @@ function startNativeAttempt(url, seq, failMsg, load) {
 function loadStream(url, seq) {
   currentStreamUrl = url;
   clearNativeAttempt();
+  if (hasNativePlayer()) {
+    nativePlaying = true;
+    try {
+      if (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList) {
+        document.documentElement.classList.add('native-playing');
+      }
+    } catch (e) { /* stub */ }
+    const b = videoWrap ? window.NativeTv.measureElementBounds(videoWrap) : { x: 0, y: 0, width: 0, height: 0, dpr: 1 };
+    window.NativeTv.play({
+      url,
+      title: currentChannel ? displayChannelName(currentChannel) : '',
+      subtitle: (currentChannel && currentChannel.group) || '',
+      logo: (currentChannel && currentChannel.logo) || '',
+      audioOnly: !!audioOnly,
+      isTv: false,
+      bounds: { ...b, visible: !audioOnly, fullscreen: !!pseudoFs, behindWebView: true },
+    }).catch(() => {
+      if (seq === playSeq && currentFail) currentFail(S('playFail'));
+    });
+    scheduleNativeBoundsSync();
+    return;
+  }
   // proxyMode: the URL is a /p?u=… wrapper — still HLS underneath,
   // and isNoCorsUrl() is false for it (Worker host), so hls.js
   // plays it with full data access.
@@ -3673,6 +3815,11 @@ function cycleQuality() {
   if (audioOnly) { audioOnly = false; audioSwitchedStream = false; hideAudioOverlay(); if (audioBtn) audioBtn.classList.remove('on'); }
   qualitySel = (qualitySel + 1) % (qualityLevels.length + 1);
   updateQualityBtn();
+  if (hasNativePlayer() && nativePlaying) {
+    const targetHeight = qualitySel === 0 ? 0 : qualityLevels[qualitySel - 1].height;
+    window.NativeTv.setQuality(targetHeight);
+    return;
+  }
   // Reload the player with the chosen variant (or the master URL
   // for Auto). A variant playlist is single-bitrate, so it plays
   // fine on any player — native HLS included.
@@ -3718,11 +3865,13 @@ function play(c, keepTried) {
   // behaves exactly like a CORS channel.
   const noCors = isNoCorsUrl(c.url);
   const dataAccess = !noCors || proxyMode;
+  const nativeActive = hasNativePlayer();
   const isEmbed = !!channelEmbedUrl(c);
-  if (vlcBtn) vlcBtn.hidden = !noCors || proxyMode || isEmbed;
-  if (recBtn) recBtn.hidden = !dataAccess || isEmbed;
+  if (vlcBtn) vlcBtn.hidden = !noCors || proxyMode || nativeActive || isEmbed;
+  if (recBtn) recBtn.hidden = !(dataAccess || nativeActive) || isEmbed;
   if (subtitleBtn) subtitleBtn.hidden = !dataAccess || isEmbed;
-  if (pipBtn) pipBtn.hidden = !PIP_SUPPORTED || isEmbed;
+  const pipOk = nativeActive ? window.NativeTv.supportsPip() : PIP_SUPPORTED;
+  if (pipBtn) pipBtn.hidden = !pipOk || isEmbed;
   if (audioBtn) audioBtn.hidden = isEmbed;
   pushHistory(c);
   // Fresh channel: audio-only resets; radio stations show the
@@ -4092,10 +4241,62 @@ function handleInstallDeepLink() {
   }
 }
 
+function setupNativeBridge() {
+  if (typeof window === 'undefined' || !window.NativeTv) return;
+  window.NativeTv.on('state', (ev) => {
+    if (!nativePlaying || !currentChannel) return;
+    if (ev && ev.state === 'playing') {
+      if (currentPlaying) currentPlaying();
+    } else if (ev && ev.state === 'buffering') {
+      setStatus(S('playing'));
+    }
+  });
+  window.NativeTv.on('firstFrame', () => {
+    if (!nativePlaying || !currentChannel) return;
+    if (currentPlaying) currentPlaying();
+  });
+  window.NativeTv.on('tracks', (ev) => {
+    if (!nativePlaying || !ev || !Array.isArray(ev.levels)) return;
+    const levels = ev.levels
+      .filter((l) => l && Number(l.height) > 0)
+      .map((l) => ({ height: Number(l.height), url: currentChannel ? currentChannel.url : '' }))
+      .sort((a, b) => b.height - a.height);
+    if (levels.length > 1) {
+      qualityLevels = levels;
+      if (qualitySel > qualityLevels.length) qualitySel = 0;
+      updateQualityBtn();
+    }
+  });
+  window.NativeTv.on('error', () => {
+    if (!nativePlaying) return;
+    if (currentFail) currentFail(S('playFail'));
+  });
+  window.NativeTv.on('recordingProgress', (ev) => {
+    if (!nativeRecActive || !ev) return;
+    if (typeof ev.bytesWritten === 'number') recBytes = ev.bytesWritten;
+    updateRecBtn();
+  });
+  window.NativeTv.on('fullscreenChange', (ev) => {
+    if (!ev) return;
+    if (!ev.fullscreen && pseudoFs) {
+      pseudoFs = false;
+      videoWrap.classList.remove('fs-fallback');
+      syncFsBtn();
+      scheduleNativeBoundsSync();
+    }
+  });
+  window.addEventListener('scroll', scheduleNativeBoundsSync, { passive: true });
+  window.addEventListener('resize', scheduleNativeBoundsSync, { passive: true });
+}
+
 (async function init() {
   applyLang(detectLang());
   handleInstallDeepLink();
   sendEvent('app_open');
+  if (typeof window !== 'undefined' && window.NativeTv) {
+    setupNativeBridge();
+    try { await window.NativeTv.init(); } catch (e) { /* web fallback */ }
+  }
   await Promise.all([loadHidden(), loadQualityMap()]);
   await loadFavorites();
   await loadFeed();

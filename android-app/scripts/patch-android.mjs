@@ -25,7 +25,7 @@
 //   CI release job supplies the secrets. Keystore never in repo.
 // Idempotent: safe to run after every `cap sync` / fresh `cap add android`.
 // CI runs this because android/ is regenerated there, not committed.
-import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, cpSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
@@ -49,14 +49,53 @@ once('android.software.leanback',
   '    <uses-feature android:name="android.software.leanback" android:required="false" />\n' +
   '    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />\n',
   '    <application');
-// TV banner + no cleartext on <application ...>
+
+// Foreground service + media playback + wake lock for Media3 PlaybackService
+once('android.permission.FOREGROUND_SERVICE"',
+  '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n' +
+  '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />\n' +
+  '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n' +
+  '    <uses-permission android:name="android.permission.WAKE_LOCK" />\n',
+  '    <application');
+
+// TV banner + cleartext IPTV support via network_security_config on <application ...>
 if (!m.includes('android:banner')) {
-  m = m.replace('<application', '<application android:banner="@drawable/tv_banner" android:usesCleartextTraffic="false"');
+  m = m.replace(
+    '<application',
+    '<application android:banner="@drawable/tv_banner" android:usesCleartextTraffic="true" android:networkSecurityConfig="@xml/network_security_config"',
+  );
+} else {
+  m = m.replace('android:usesCleartextTraffic="false"', 'android:usesCleartextTraffic="true"');
+  if (!m.includes('android:networkSecurityConfig')) {
+    m = m.replace('<application', '<application android:networkSecurityConfig="@xml/network_security_config"');
+  }
 }
+
+// Enable Picture-in-Picture and resizeableActivity on MainActivity
+if (!m.includes('android:supportsPictureInPicture')) {
+  m = m.replace(
+    'android:name=".MainActivity"',
+    'android:name=".MainActivity"\n            android:supportsPictureInPicture="true"\n            android:resizeableActivity="true"',
+  );
+}
+
 // Leanback launcher category next to the normal LAUNCHER category.
 once('LEANBACK_LAUNCHER',
   '                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />\n',
   '            </intent-filter>');
+
+// Media3 MediaSessionService for background playback & lock-screen controls
+once('android:name=".PlaybackService"',
+  '        <service\n' +
+  '            android:name=".PlaybackService"\n' +
+  '            android:exported="true"\n' +
+  '            android:foregroundServiceType="mediaPlayback">\n' +
+  '            <intent-filter>\n' +
+  '                <action android:name="androidx.media3.session.MediaSessionService" />\n' +
+  '            </intent-filter>\n' +
+  '        </service>\n\n    ',
+  '</application>');
+
 writeFileSync(manifestPath, m);
 
 // App name in strings.xml
@@ -196,157 +235,70 @@ writeFileSync(join(v31Dir, 'styles.xml'),
   '        <item name="android:windowSplashScreenIconBackgroundColor">#0d0d0f</item>\n' +
   '    </style>\n\n</resources>\n');
 
-// --- MainActivity: native TV detection ---
-// Deterministic rewrite (idempotent). On a TV, load the TV UI
-// directly instead of relying on WebView UA/screen heuristics.
-const activityPath = join(main, 'java', 'com', 'mahvareh', 'watchtv', 'MainActivity.java');
-mkdirSync(dirname(activityPath), { recursive: true });
-writeFileSync(activityPath, `package com.mahvareh.watchtv;
+// --- Native Media3 / ExoPlayer Kotlin sources + resources ---
+// Copy our Media3 plugin, MediaSessionService, HLS recorder, MediaStore
+// writer, and blended MainActivity.kt into the generated android/ project,
+// and remove Capacitor's generated MainActivity.java so classes never collide.
+const nativeSrc = join(root, 'native');
+const pkgDir = join(main, 'java', 'com', 'mahvareh', 'watchtv');
+mkdirSync(pkgDir, { recursive: true });
+rmSync(join(pkgDir, 'MainActivity.java'), { force: true });
+cpSync(join(nativeSrc, 'java', 'com', 'mahvareh', 'watchtv'), pkgDir, { recursive: true });
+cpSync(join(nativeSrc, 'res'), join(main, 'res'), { recursive: true });
 
-import android.app.UiModeManager;
-import android.content.Context;
-import android.content.pm.PackageManager;
-import android.content.res.Configuration;
-import android.os.Bundle;
-import android.view.View;
-import android.view.ViewGroup;
-import android.view.WindowManager;
-import android.webkit.ValueCallback;
-import android.webkit.WebChromeClient;
-import android.webkit.WebView;
-import android.widget.FrameLayout;
-
-import com.getcapacitor.BridgeActivity;
-import com.getcapacitor.BridgeWebChromeClient;
-
-// Generated by android-app/scripts/patch-android.mjs — do not edit
-// the copy under android/ (regenerated in CI).
-public class MainActivity extends BridgeActivity {
-
-    // HTML5 fullscreen custom view (element requestFullscreen).
-    private View customView;
-    private WebChromeClient.CustomViewCallback customViewCallback;
-    private int originalSystemUiVisibility;
-
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        installFullscreenChromeClient();
-        if (isTelevision()) {
-            // Load the TV UI (D-pad zones) directly. The initial
-            // phone-UI load is superseded before first paint; the
-            // JS boot router remains as a fallback only.
-            String appUrl = getBridge().getAppUrl();
-            if (appUrl != null) {
-                if (!appUrl.endsWith("/")) appUrl += "/";
-                getBridge().getWebView().loadUrl(appUrl + "tv/index.html");
-            }
-        }
-    }
-
-    // Capacitor's BridgeWebChromeClient.onShowCustomView() calls
-    // callback.onCustomViewHidden() immediately, so HTML5
-    // requestFullscreen is cancelled before it starts and the ⛶
-    // button appears dead (Reza's Android TV, 2026-12-13).
-    // Subclass it (dialogs, permissions, file chooser keep
-    // working) and show the custom view for real: full-screen
-    // child of the decor view, WebView hidden, immersive sticky.
-    private void installFullscreenChromeClient() {
-        if (getBridge() == null || getBridge().getWebView() == null) return;
-        final WebView webView = getBridge().getWebView();
-        webView.setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
-            @Override
-            public void onShowCustomView(View view, CustomViewCallback callback) {
-                if (customView != null) {
-                    callback.onCustomViewHidden();
-                    return;
-                }
-                customView = view;
-                customViewCallback = callback;
-                FrameLayout decor = (FrameLayout) getWindow().getDecorView();
-                originalSystemUiVisibility = decor.getSystemUiVisibility();
-                decor.addView(customView, new FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT));
-                webView.setVisibility(View.GONE);
-                getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
-                decor.setSystemUiVisibility(
-                        View.SYSTEM_UI_FLAG_FULLSCREEN
-                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
-            }
-
-            @Override
-            public void onHideCustomView() {
-                hideCustomView();
-            }
-        });
-    }
-
-    private void hideCustomView() {
-        if (customView == null) return;
-        FrameLayout decor = (FrameLayout) getWindow().getDecorView();
-        decor.removeView(customView);
-        customView = null;
-        if (getBridge() != null && getBridge().getWebView() != null) {
-            getBridge().getWebView().setVisibility(View.VISIBLE);
-        }
-        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
-        decor.setSystemUiVisibility(originalSystemUiVisibility);
-        if (customViewCallback != null) {
-            customViewCallback.onCustomViewHidden();
-            customViewCallback = null;
-        }
-    }
-
-    // Back = one step back inside the app, not straight out of it.
-    // A native fullscreen custom view exits first; otherwise ask
-    // the page (window.__mahvarehHandleBack in phone/TV UI):
-    // true = it took a step back (player -> grid, search -> feed,
-    // fullscreen/modal closed); false / no handler = root, exit.
-    @Override
-    public void onBackPressed() {
-        if (customView != null) {
-            hideCustomView();
-            return;
-        }
-        WebView webView = getBridge() != null ? getBridge().getWebView() : null;
-        if (webView == null) {
-            super.onBackPressed();
-            return;
-        }
-        webView.evaluateJavascript(
-                "(window.__mahvarehHandleBack && window.__mahvarehHandleBack()) ? '1' : '0'",
-                new ValueCallback<String>() {
-                    @Override
-                    public void onReceiveValue(String value) {
-                        if (value == null || !value.contains("1")) {
-                            MainActivity.super.onBackPressed();
-                        }
-                    }
-                });
-    }
-
-    private boolean isTelevision() {
-        UiModeManager uiMode = (UiModeManager) getSystemService(Context.UI_MODE_SERVICE);
-        if (uiMode != null
-                && uiMode.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION) {
-            return true;
-        }
-        return getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK);
-    }
+// --- Root android/build.gradle: Kotlin Gradle plugin (SDK 34 / AGP 8.2 safe) ---
+const rootGradlePath = join(android, 'build.gradle');
+if (existsSync(rootGradlePath)) {
+  let rg = readFileSync(rootGradlePath, 'utf8');
+  if (!rg.includes('kotlin-gradle-plugin')) {
+    rg = rg.replace(
+      /(classpath\s+['"]com\.android\.tools\.build:gradle:[^'"]+['"])/,
+      "$1\n        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.24'",
+    );
+  }
+  writeFileSync(rootGradlePath, rg);
 }
-`);
 
-// --- Release version + signing (env-driven, optional) ---
+// --- App build.gradle: Kotlin + Media3 1.4.1 + Release v2.0.0 signing ---
 const gradlePath = join(android, 'app', 'build.gradle');
 if (existsSync(gradlePath)) {
   let g = readFileSync(gradlePath, 'utf8');
-  g = g.replace(/versionCode\s+\d+/, 'versionCode 1');
-  g = g.replace(/versionName\s+"[^"]*"/, 'versionName "1.0.0"');
+  if (!g.includes('org.jetbrains.kotlin.android')) {
+    g = g.replace(
+      /apply plugin:\s*'com\.android\.application'/,
+      "apply plugin: 'com.android.application'\napply plugin: 'org.jetbrains.kotlin.android'",
+    );
+  }
+  g = g.replace(/versionCode\s+\d+/, 'versionCode 2');
+  g = g.replace(/versionName\s+"[^"]*"/, 'versionName "2.0.0"');
+  if (!g.includes('kotlinOptions')) {
+    g = g.replace(
+      /(\n    buildTypes \{)/,
+      '\n    compileOptions {\n' +
+      '        sourceCompatibility JavaVersion.VERSION_17\n' +
+      '        targetCompatibility JavaVersion.VERSION_17\n' +
+      '    }\n' +
+      '    kotlinOptions {\n' +
+      "        jvmTarget = '17'\n" +
+      '    }$1',
+    );
+  }
+  if (!g.includes('mahvareh-media3-deps')) {
+    g = g.replace(
+      /(dependencies\s*\{)/,
+      '$1\n' +
+      '    // mahvareh-media3-deps: native ExoPlayer (HLS, DASH, HTTP, NO_CORS, background playback)\n' +
+      '    def media3Version = "1.4.1"\n' +
+      '    implementation "androidx.media3:media3-exoplayer:$media3Version"\n' +
+      '    implementation "androidx.media3:media3-exoplayer-hls:$media3Version"\n' +
+      '    implementation "androidx.media3:media3-exoplayer-dash:$media3Version"\n' +
+      '    implementation "androidx.media3:media3-ui:$media3Version"\n' +
+      '    implementation "androidx.media3:media3-session:$media3Version"\n' +
+      '    implementation "androidx.media3:media3-datasource-okhttp:$media3Version"\n' +
+      '    implementation "androidx.media3:media3-common:$media3Version"\n' +
+      '    implementation "com.squareup.okhttp3:okhttp:4.12.0"',
+    );
+  }
   if (!g.includes('mahvareh-release-signing')) {
     // signingConfig line inside the existing buildTypes.release
     // first (before signingConfigs adds another `release {`).
@@ -373,4 +325,4 @@ if (existsSync(gradlePath)) {
   writeFileSync(gradlePath, g);
 }
 
-console.log(`android/ patched: leanback + banner + icons + no splash (${splashCount} plain-dark drawables) + TV MainActivity + release v1.0.0 signing (phone & TV, one APK)`);
+console.log(`android/ patched: Media3 ExoPlayer + PlaybackService + leanback + banner + icons + no splash (${splashCount} plain-dark drawables) + release v2.0.0 signing (phone & TV, one APK)`);
