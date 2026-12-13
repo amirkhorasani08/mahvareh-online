@@ -3869,7 +3869,9 @@ function play(c, keepTried) {
   const isEmbed = !!channelEmbedUrl(c);
   if (vlcBtn) vlcBtn.hidden = !noCors || proxyMode || nativeActive || isEmbed;
   if (recBtn) recBtn.hidden = !(dataAccess || nativeActive) || isEmbed;
-  if (subtitleBtn) subtitleBtn.hidden = !dataAccess || isEmbed;
+  // Native playback: audio never reaches JavaScript, so live
+  // subtitles cannot work — hide the button until a PCM bridge exists.
+  if (subtitleBtn) subtitleBtn.hidden = !dataAccess || isEmbed || nativeActive;
   const pipOk = nativeActive ? window.NativeTv.supportsPip() : PIP_SUPPORTED;
   if (pipBtn) pipBtn.hidden = !pipOk || isEmbed;
   if (audioBtn) audioBtn.hidden = isEmbed;
@@ -4296,6 +4298,7 @@ function setupNativeBridge() {
   if (typeof window !== 'undefined' && window.NativeTv) {
     setupNativeBridge();
     try { await window.NativeTv.init(); } catch (e) { /* web fallback */ }
+    if (hasNativePlayer() && subtitleBtn) subtitleBtn.hidden = true;
   }
   await Promise.all([loadHidden(), loadQualityMap()]);
   await loadFavorites();
