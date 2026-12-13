@@ -1,4 +1,4 @@
-/* ماهواره آنلاین — TV version (10-foot UI).
+/* Mahvareh Online — TV version (10-foot UI).
    Designed for a remote control, not a mouse or touch screen:
    large text everywhere (nothing below 24px), large tiles, and a
    high-contrast focus ring — the focused element is always obvious
@@ -8,6 +8,16 @@
   font-family: 'SiteBody';
   src: url('https://mahvareh-online.reza-shakeri.workers.dev/fonts/body-vf.woff2') format('woff2-variations');
   font-weight: 100 1000;
+  font-display: swap;
+}
+/* Vazirmatn fallback, bundled locally (OFL, fonts/OFL.txt): if the
+   Worker fonts fail to load (offline APK, filtered host), Persian
+   text falls back to Vazirmatn instead of a system font. It sits
+   after SiteBody/SiteHeadings in every stack below. */
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('fonts/vazirmatn-vf.woff2') format('woff2-variations');
+  font-weight: 100 900;
   font-display: swap;
 }
 @font-face {
@@ -39,7 +49,9 @@ body {
   line-height: 1.5;
   overflow-x: hidden;
 }
-.app { max-width: 1920px; margin: 0 auto; padding: 36px 56px 48px; }
+/* Overscan-safe page padding (~5% of a 960x540 CSS-px TV viewport)
+   so header/chips/grid never sit in the TV's cropped edge zone. */
+.app { max-width: 1920px; margin: 0 auto; padding: 48px 64px 64px; }
 .topbar { display: flex; align-items: center; padding-bottom: 28px; }
 .brand { display: flex; flex-direction: column; margin-inline-end: 32px; }
 .brand-title { font-family: 'SiteHeadings', 'SiteBody', Vazirmatn, sans-serif; font-size: 44px; font-weight: 800; line-height: 1.2; }
@@ -163,6 +175,18 @@ body {
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .tile-group { font-size: 24px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Quality badge beside the channel name. Margins, not gap — old TV
+   browsers ignore flex gap (see .chips note above). */
+.tile-name-row { display: flex; align-items: center; min-width: 0; }
+.tile-name { min-width: 0; }
+.quality-badge {
+  flex: 0 0 auto; margin-inline-start: 16px;
+  font-size: 20px; font-weight: 700; line-height: 1;
+  padding: 6px 12px; border-radius: 999px;
+  border: 2px solid var(--border); color: var(--muted);
+  direction: ltr; unicode-bidi: isolate;
+}
+.quality-badge.hd { color: var(--text); border-color: var(--accent); background: rgba(255, 0, 0, .12); }
 .tile.playing { border-color: var(--accent); }
 /* The focus ring: bright white outline + glow + slight scale, so the
    focused tile is unmissable from the couch. */
@@ -173,6 +197,21 @@ body {
   background: var(--surface2);
 }
 .empty { text-align: center; color: var(--muted); padding: 80px 0; font-size: 28px; }
+/* Skeleton loader tiles (initial load / uncached feed / search):
+   same box and logo shape as a real .tile, so the grid doesn't
+   jump when the channels arrive. Margins, not gap (old TV
+   browsers). Shimmer disabled under prefers-reduced-motion. */
+.skel-tile { cursor: default; }
+.skel { background: linear-gradient(100deg, var(--surface2) 40%, #34343f 50%, var(--surface2) 60%); background-size: 200% 100%; animation: skel-shimmer 1.4s ease-in-out infinite; }
+.skel-logo { width: 112px; height: 112px; border-radius: 14px; flex: 0 0 auto; }
+[dir="rtl"] .skel-logo { margin-left: 32px; }
+[dir="ltr"] .skel-logo { margin-right: 32px; }
+.skel-line { height: 26px; border-radius: 13px; }
+.skel-line + .skel-line { margin-top: 18px; }
+.skel-w60 { width: 60%; }
+.skel-w35 { width: 35%; }
+@keyframes skel-shimmer { 0% { background-position: 120% 0; } 100% { background-position: -80% 0; } }
+@media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
 .status { margin: 28px 4px 0; font-size: 24px; color: var(--muted); min-height: 36px; }
 .status.error { color: #ff9a9a; }
 .hint {
@@ -196,14 +235,22 @@ body {
   display: flex; flex-direction: column;
 }
 .video-wrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.video-wrap video { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
+/* flex:1 + min-height:0 (NOT height:100%): height:100% made the
+   video as tall as the whole wrap and pushed the player bar half
+   off the bottom edge (Reza's TV, 2026-12-13). */
+.video-wrap video { flex: 1; min-height: 0; width: 100%; object-fit: contain; background: #000; display: block; }
+/* No native controls overlay on TV — the player bar is the UI. */
+.video-wrap video::-webkit-media-controls { display: none !important; }
+/* Dormant iframe-embed player: in-flow flex child where the video
+   sits, so the player bar stays visible below it. */
+.video-wrap .embed-frame { flex: 1; min-height: 0; width: 100%; border: 0; background: #000; }
 /* Exit button: a large floating ✕ in the top corner of the video.
    TVs crop the edges (overscan), so the bottom player bar can sit
    below the visible area — this button is the always-visible way
    out. It sits 32px in from the edges (overscan-safe) and is part
    of the D-pad player zone. */
 .player-exit {
-  position: absolute; top: 32px; left: 32px; z-index: 10;
+  position: absolute; top: 48px; left: 48px; z-index: 10;
   width: 72px; height: 72px; border-radius: 50%;
   border: 3px solid rgba(255, 255, 255, 0.6);
   background: rgba(13, 13, 15, 0.75);
@@ -217,8 +264,10 @@ body {
 .player-exit.focused { border-color: var(--focus); box-shadow: 0 0 0 4px var(--focus-glow); transform: scale(1.08); }
 .player-bar {
   display: flex; align-items: center;
-  /* Overscan-safe: keep the bar clear of the TV's cropped edges. */
-  padding: 20px 40px 32px;
+  flex: 0 0 auto;
+  /* Overscan-safe: generous bottom/side padding keeps every button
+     clear of the TV's cropped edges. */
+  padding: 24px 56px 48px;
   background: rgba(13, 13, 15, 0.95);
   border-top: 1px solid var(--border);
 }

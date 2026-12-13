@@ -24,7 +24,7 @@ function check(name, cond, extra = '') {
 
 const dataSrc = readFileSync(join(STATIC, 'data.js'), 'utf-8');
 const appSrc = readFileSync(join(STATIC, 'app.js'), 'utf-8');
-const D = new Function(dataSrc + '; return {FEEDS,EXTRA_FAS,PLAYABLE_FAS,PERSIANA_DEAD,DEAD_URLS,NO_CORS_HOSTS,isUnplayableUrl,isNoCorsUrl,parseM3u,buildFeedRows,fetchableFeeds};')();
+const D = new Function(dataSrc + '; return {FEEDS,EXTRA_FAS,PLAYABLE_FAS,PERSIANA_DEAD,DEAD_URLS,NO_CORS_HOSTS,isUnplayableUrl,isNoCorsUrl,parseM3u,buildFeedRows,fetchableFeeds,parseNameQuality,qualityBadgeLabel,channelQuality,setQualityMap,displayChannelName};')();
 
 // --- data integrity ---
 check('FEEDS: 195 feeds', Object.keys(D.FEEDS).length === 195, String(Object.keys(D.FEEDS).length));
@@ -126,21 +126,25 @@ if (!hasSamples) {
   check('parseM3u us: >1000 entries', usParsed.length > 1000, String(usParsed.length));
 
   const fas = D.buildFeedRows('fas', { persiana: finalText, fas: fasText });
-  check('fas feed: 283 rows (matches server)', fas.length === 283, String(fas.length));
+  // Upstream drift 2026-12-12: iptv-org fas.m3u grew (283 -> 296
+  // two-source rows, abntv 17 -> 20, us 1387 -> 1405); the full
+  // merged fas feed still totals 470 (new rows dedupe/filter out).
+  check('fas feed: 296 rows (matches server)', fas.length === 296, String(fas.length));
   check('fas: has شبکه 3 (جایگزین)', fas.some((r) => r.name.includes('شبکه 3 (جایگزین)')));
   check('fas: has جم اسپورت', fas.some((r) => r.name === 'جم اسپورت'));
-  check('fas: has بی‌بی‌سی فارسی (HD)', fas.some((r) => r.name.includes('بی‌بی‌سی فارسی (HD)')));
+  check('fas: has بی‌بی‌سی فارسی (HD marker stripped to badge height)',
+    fas.some((r) => r.name === 'بی‌بی‌سی فارسی' && r.qualityHeight === 720));
   check('fas: has ورزش (جایگزین)', fas.some((r) => r.name.includes('ورزش (جایگزین)')));
   check('fas: no .mpd rows', !fas.some((r) => r.url.includes('.mpd')));
   check('fas: no onetv.app rows', !fas.some((r) => r.url.includes('onetv.app')));
   check('fas: no duplicate urls', fas.length === new Set(fas.map((r) => r.url)).size);
   check('fas: all https', fas.every((r) => r.tier === 'https'));
-  check('fas: 17 abntv rows (Android hides exactly these)', fas.filter((r) => D.isNoCorsUrl(r.url)).length === 17,
+  check('fas: 20 abntv rows (no-CORS subset; visibility is capability-based)', fas.filter((r) => D.isNoCorsUrl(r.url)).length === 20,
     String(fas.filter((r) => D.isNoCorsUrl(r.url)).length));
 
   const us = D.buildFeedRows('us', { us: usText });
   const usHttps = us.filter((r) => r.tier === 'https');
-  check('us feed: 1387 https rows (server: ~1380)', usHttps.length === 1387, String(usHttps.length));
+  check('us feed: 1405 https rows (server: ~1400)', usHttps.length === 1405, String(usHttps.length));
   check('us: no .mpd rows', !us.some((r) => r.url.includes('.mpd')));
   check('us: no duplicate urls', us.length === new Set(us.map((r) => r.url)).size);
 }
@@ -410,12 +414,15 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     detectFn.includes('localStorage.getItem(LANG_KEY)'));
 }
 
-// --- Brand name: ماهواره آنلاین ---
+// --- Brand name: in-app localized (fa ماهواره آنلاین), launcher Mahvareh Online ---
 {
   const manifest = JSON.parse(readFileSync(join(STATIC, 'manifest.webmanifest'), 'utf-8'));
-  check('brand: manifest name is ماهواره آنلاین', manifest.name === 'ماهواره آنلاین');
-  check('brand: manifest short_name is ماهواره آنلاین', manifest.short_name === 'ماهواره آنلاین');
+  check('brand: manifest name is Mahvareh Online', manifest.name === 'Mahvareh Online');
+  check('brand: manifest short_name is Mahvareh Online', manifest.short_name === 'Mahvareh Online');
   check('brand: fa brandTitle is ماهواره آنلاین', appSrc.includes("brandTitle: 'ماهواره آنلاین'"));
+  check('brand: en brandTitle is Mahvareh Online', (appSrc.match(/brandTitle: 'Mahvareh Online'/g) || []).length === 1);
+  check('brand: apple home-screen title is Mahvareh Online (launcher name)',
+    readFileSync(join(STATIC, 'index.html'), 'utf-8').includes('apple-mobile-web-app-title" content="Mahvareh Online"'));
   const indexHtml = readFileSync(join(STATIC, 'index.html'), 'utf-8');
   check('brand: no ماهواره زنده left in the app shell',
     !indexHtml.includes('ماهواره زنده') && !manifest.name.includes('ماهواره زنده')
@@ -522,7 +529,225 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v6', swSrc.includes("CACHE = 'mahvareh-v6'"));
+  check('PWA: sw cache bumped to mahvareh-v20-tv-round2', swSrc.includes("CACHE = 'mahvareh-v20-tv-round2'"));
+  const stylesSrc2 = readFileSync(join(STATIC, 'styles.css'), 'utf-8');
+  // Skeleton loader (2026-12-12): initial/feed/search loading shows
+  // placeholder rows, never the «چیزی پیدا نشد» empty text.
+  check('loader: phone skeleton rows + phase-gated empty text',
+    appSrc.includes('appendSkeletonRows') && appSrc.includes("phase !== 'ready'")
+    && stylesSrc2.includes('.skel-row') && stylesSrc2.includes('prefers-reduced-motion'));
+  const tvAppSrc = readFileSync(join(STATIC, 'tv', 'app.js'), 'utf-8');
+  const tvStylesSrc = readFileSync(join(STATIC, 'tv', 'styles.css'), 'utf-8');
+  check('loader: TV skeleton tiles + phase-gated empty text',
+    tvAppSrc.includes('appendSkeletonTiles') && tvAppSrc.includes("phase !== 'ready'")
+    && tvStylesSrc.includes('.skel-tile') && tvStylesSrc.includes('prefers-reduced-motion'));
+  // Player control bar: name row + justified two-row tools bar +
+  // report link on its own line (2026-12-12 tidy-up).
+  check('tools bar: np-head + np-tools structure, all 9 buttons inside',
+    indexHtml.includes('class="np-head"') && indexHtml.includes('class="np-tools"')
+    && ['favBtn', 'qualityBtn', 'sleepBtn', 'pipBtn', 'audioBtn', 'shareBtn', 'recBtn', 'subtitleBtn', 'vlcBtn']
+      .every((id) => indexHtml.indexOf('class="np-tools"') < indexHtml.indexOf('id="' + id + '"')
+        && indexHtml.indexOf('id="' + id + '"') < indexHtml.indexOf('id="reportBtn"')));
+  check('tools bar: justified rows in CSS (4+4, hidden buttons re-justify)',
+    stylesSrc2.includes('.np-tools > button { flex: 1 1 22%')
+    && stylesSrc2.includes('.subtitle-overlay'));
+  check('PWA: rec scripts in sw shell precache',
+    swSrc.includes("'./mp4-muxer.js'") && swSrc.includes("'./rec-mp4.js'"));
+}
+
+// --- 2026-12-12 recording (morteza08 PR #1, merged into code repo;
+// ported from web/ into static/ so builds keep it) ---
+{
+  const indexHtml = readFileSync(join(STATIC, 'index.html'), 'utf-8');
+  check('recording: button + scripts in shell',
+    indexHtml.includes('id="recBtn"')
+    && indexHtml.includes('<script src="mp4-muxer.js"></script>')
+    && indexHtml.includes('<script src="rec-mp4.js"></script>'));
+  check('recording: capture paths present (FRAG_LOADED + MediaRecorder fallback)',
+    appSrc.includes('FRAG_LOADED') && appSrc.includes('MediaRecorder')
+    && appSrc.includes('startRecording') && appSrc.includes('stopRecording'));
+  check('recording: strings in all 5 languages',
+    ['recLabel', 'recStop', 'recSaved', 'recFail'].every(
+      (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
+  check('recording: mp4 remuxer files present in static/',
+    existsSync(join(STATIC, 'mp4-muxer.js')) && existsSync(join(STATIC, 'rec-mp4.js')));
+  check('recording: native HLS kept for Apple, hls.js first elsewhere',
+    appSrc.includes('preferNativeHls()') && appSrc.includes('nativeOk && (!hlsJsOk || preferNativeHls())'));
+}
+
+
+
+// --- 2026-12-12 live subtitles prototype (in-browser Whisper) ---
+{
+  const indexHtml = readFileSync(join(STATIC, 'index.html'), 'utf-8');
+  const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
+  const workerSrc = readFileSync(join(STATIC, 'subtitles-worker.js'), 'utf-8');
+  check('subtitles: button + caption overlay in shell',
+    indexHtml.includes('id="subtitleBtn"') && indexHtml.includes('id="subtitleOverlay"')
+    && indexHtml.includes('id="subtitleProgressBar"'));
+  check('subtitles: lazy — no worker/model/CDN reference in the shell',
+    !indexHtml.includes('subtitles-worker') && !indexHtml.includes('transformers')
+    && !indexHtml.includes('huggingface'));
+  check('subtitles: worker created only from the toggle path',
+    appSrc.includes("new Worker('subtitles-worker.js', { type: 'module' })")
+    && appSrc.includes('async function toggleSubtitles()')
+    && !appSrc.includes('@huggingface/transformers'));
+  check('subtitles: whisper-base q8, Persian forced, CDN import in worker',
+    workerSrc.includes('onnx-community/whisper-base') && workerSrc.includes("dtype: 'q8'")
+    && workerSrc.includes("language: 'fa'")
+    && workerSrc.includes('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1'));
+  check('subtitles: model/worker NOT in sw precache',
+    !swSrc.includes("'./subtitles-worker.js'") && !swSrc.includes('jsdelivr')
+    && !swSrc.includes('huggingface.co'));
+  check('subtitles: strings in all 5 languages',
+    ['subtitleLabel', 'subtitleLoading', 'subtitleListening', 'subtitleNoAudio',
+     'subtitleLoadFail', 'subtitleUnsupported'].every(
+      (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
+  check('subtitles: audible path kept, only capture tap disconnects',
+    appSrc.includes('subSourceNode.connect(subAudioCtx.destination)')
+    && appSrc.includes('subSourceNode.disconnect(subCaptureNode)')
+    && !appSrc.includes('subSourceNode.disconnect()'));
+  check('subtitles: 8s windows, 16kHz downsample, silence verdict',
+    appSrc.includes('SUB_WINDOW_S = 8') && appSrc.includes('SUB_TARGET_RATE = 16000')
+    && appSrc.includes('subtitleDownsample') && appSrc.includes('SUB_SILENCE_S = 4'));
+  // iOS native-HLS tap fix: CORS-mode reload only for CORS-known
+  // channels on the native path; restored on toggle off / failure.
+  check('subtitles: crossOrigin anonymous only via applySubtitleCrossOrigin',
+    appSrc.includes("video.crossOrigin = 'anonymous'")
+    && appSrc.includes('function applySubtitleCrossOrigin()')
+    && appSrc.includes('!subtitleCorsKnown() || !subtitleNativePath()')
+    && appSrc.includes('return !hls && !!(currentStreamUrl || video.src)'));
+  check('subtitles: crossOrigin restored on stop/fail, no-CORS never sets it',
+    appSrc.includes('restoreSubtitleCrossOrigin(restoreReload)')
+    && appSrc.includes('video.crossOrigin = null')
+    && appSrc.includes("failSubtitles('subtitleNoAudio', false, false)"));
+}
+
+// --- 2026-12-12 quality badges (name-parsed + probed fas map) ---
+{
+  check('quality: name marker parsed + stripped',
+    D.parseNameQuality('Iran International (1080p)').height === 1080
+    && D.parseNameQuality('Iran International (1080p)').name === 'Iran International'
+    && D.parseNameQuality('شبکه سه HD').height === 720
+    && D.parseNameQuality('Foo (SD)').height === 360
+    && D.parseNameQuality('HD').height === null
+    && D.parseNameQuality('بدون کیفیت').height === null);
+  check('quality: labels bucketed (4K/1440/1080/720/576/480/SD)',
+    [2160, 1440, 1082, 720, 576, 486, 360].map(D.qualityBadgeLabel).join(',')
+      === '4K,1440p,1080p,720p,576p,480p,SD');
+  D.setQualityMap({ 'https://example.com/a.m3u8': 576 });
+  check('quality: probed height beats name marker',
+    D.channelQuality({ name: 'Foo (1080p)', url: 'https://example.com/a.m3u8', feed: 'fas' }).label === '576p');
+  check('quality: name fallback + unknown + radio excluded',
+    D.channelQuality({ name: 'Foo (720p)', url: 'https://example.com/b.m3u8', feed: 'us' }).label === '720p'
+    && D.channelQuality({ name: 'Foo', url: 'https://example.com/c.m3u8', feed: 'us' }) === null
+    && D.channelQuality({ name: 'رادیو (720p)', url: 'https://example.com/a.m3u8', feed: 'radio' }) === null);
+  const qmap = JSON.parse(readFileSync(join(STATIC, 'quality.json'), 'utf-8'));
+  const qvals = Object.values(qmap);
+  check('quality: probed fas map baked in (>100 entries, numeric heights)',
+    qvals.length > 100 && qvals.every((h) => Number.isInteger(h) && h >= 144 && h <= 4320),
+    String(qvals.length));
+  const swSrcQ = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
+  check('quality: quality.json in sw precache + badge CSS phone/tv',
+    swSrcQ.includes("'./quality.json'")
+    && readFileSync(join(STATIC, 'styles.css'), 'utf-8').includes('.quality-badge')
+    && readFileSync(join(STATIC, 'tv', 'styles.css'), 'utf-8').includes('.quality-badge'));
+}
+
+// --- 2026-12-12 CORS fallback chain (native attempt + VLC + embed) ---
+{
+  const indexHtml = readFileSync(join(STATIC, 'index.html'), 'utf-8');
+  const tvSrc = readFileSync(join(STATIC, 'tv', 'app.js'), 'utf-8');
+  const tvHtml = readFileSync(join(STATIC, 'tv', 'index.html'), 'utf-8');
+  // Capability-based visibility: no-CORS rows hide only where the
+  // browser has no native HLS (Android now shows them, like iOS/TV).
+  check('cors: phone visibility keyed off native-HLS capability',
+    appSrc.includes('NATIVE_HLS_CAPABLE')
+    && appSrc.includes("video.canPlayType('application/vnd.apple.mpegurl')")
+    && appSrc.includes('if (!NATIVE_HLS_CAPABLE && isNoCorsUrl(c.url)) return false;')
+    && !appSrc.includes("PLATFORM === 'android';\n  return rows.filter"));
+  check('cors: TV visibility still capability-based',
+    tvSrc.includes('if (!NATIVE_HLS && isNoCorsUrl(c.url)) return false;'));
+  // Native attempt + watchdog on phone and TV.
+  check('cors: native attempt watchdog (phone+tv)',
+    appSrc.includes('function startNativeAttempt(url, seq, failMsg, load)')
+    && appSrc.includes('NATIVE_ATTEMPT_TIMEOUT_MS = 8000')
+    && tvSrc.includes('NATIVE_ATTEMPT_TIMEOUT_MS = 8000')
+    && tvSrc.includes('clearNativeAttempt()'));
+  check('cors: no-CORS skips hls.js + quality fetch (phone)',
+    appSrc.includes('const useNativeAttempt = noCors && nativeOk && !preferNativeHls();')
+    && appSrc.includes('if (isHls && dataAccess) fetchQualityLevels(streamUrl, seq);')
+    && appSrc.includes('const dataAccess = !noCors || proxyMode;'));
+  // Sticky playback error (Reza's iPhone, 2026-12-12): per-load
+  // token + loadstart arming on phone and TV, handlers installed
+  // inside loadStream before the resource is assigned.
+  check('sticky-error: per-load token + loadstart arming (phone+tv)',
+    appSrc.includes('function beginLoad(url, seq, nativeSrc, failMsg)')
+    && appSrc.includes('function invalidateActiveLoad()')
+    && appSrc.includes("addEventListener('loadstart'")
+    && tvSrc.includes('function beginLoad(url, seq, nativeSrc)')
+    && tvSrc.includes('function invalidateActiveLoad()')
+    && tvSrc.includes("addEventListener('loadstart'"));
+  check('sticky-error: no post-load handler assignment in play() (phone+tv)',
+    !appSrc.includes('video.onerror = () => fail(')
+    && !tvSrc.includes("video.onerror = () => fail(S('playFail'));"));
+  // VLC deep links per platform + buttons (tool + failure panel).
+  check('vlc: intent / x-callback / vlc:// formats',
+    appSrc.includes("'intent://' + rest")
+    && appSrc.includes('package=org.videolan.vlc;type=video/*')
+    && appSrc.includes('vlc-x-callback://x-callback-url/stream?url=')
+    && appSrc.includes("'vlc://' + url"));
+  check('vlc: tool button + failure panel [VLC][alt][report] in shell',
+    indexHtml.includes('id="vlcBtn"') && indexHtml.includes('id="vlcFailBtn"')
+    && indexHtml.includes('id="altBtn"') && indexHtml.includes('id="reportFailBtn"')
+    && appSrc.includes('vlcFailBtn.hidden = !noCors'));
+  check('vlc: strings in all 5 languages',
+    ['vlcLabel', 'nativeFail', 'reportShort'].every(
+      (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
+  check('vlc: no VLC on TV', !tvSrc.includes('vlc') && !tvHtml.includes('vlc'));
+  // Dormant iframe embed: data plumbing + player mechanism, no
+  // current channel carries an embed URL.
+  const embedRows = D.parseM3u('#EXTM3U\n#EXTINF:-1 tvg-id="X" embed-url="https://example.com/player",Test TV\nhttps://example.com/x.m3u8\n');
+  check('embed: parseM3u reads embed-url, strips it from the name',
+    embedRows.length === 1 && embedRows[0].embed === 'https://example.com/player'
+    && embedRows[0].name === 'Test TV');
+  const embedFeed = D.buildFeedRows('us', { us: '#EXTM3U\n#EXTINF:-1 embed-url="https://example.com/player",Test TV\nhttps://example.com/x.m3u8\n' });
+  check('embed: buildFeedRows carries embed onto the row',
+    embedFeed.length === 1 && embedFeed[0].embed === 'https://example.com/player');
+  check('embed: no current fas/darknama row carries an embed URL',
+    !darknamaRows.some((r) => r.embed) && !darknamaAltRows.some((r) => r.embed));
+  check('embed: iframe mechanism in phone+tv shells and players',
+    indexHtml.includes('id="embedFrame"') && tvHtml.includes('id="embedFrame"')
+    && appSrc.includes('function showEmbedPlayer(c)') && tvSrc.includes('function showEmbedPlayer(c)')
+    && appSrc.includes('channelEmbedUrl(c)') && tvSrc.includes('channelEmbedUrl(c)'));
+}
+
+// --- 2026-12-12 CORS proxy Worker + app wiring (disabled) ---
+// proxy-worker/ is a separate Worker (quota isolation); the app
+// button stays hidden until PROXY_BASE is set after deploy.
+{
+  const indexHtml = readFileSync(join(STATIC, 'index.html'), 'utf-8');
+  const proxySrc = readFileSync(join(ROOT, 'proxy-worker', 'worker.js'), 'utf-8');
+  const proxyToml = readFileSync(join(ROOT, 'proxy-worker', 'wrangler.toml'), 'utf-8');
+  check('proxy: ships disabled (PROXY_BASE empty)',
+    appSrc.includes("const PROXY_BASE = '';"));
+  check('proxy: fail-panel button in shell, gated on PROXY_BASE',
+    indexHtml.includes('id="proxyFailBtn"')
+    && appSrc.includes('proxyFailBtn.hidden = !(PROXY_BASE && noCors && !proxyMode)'));
+  check('proxy: manual only — fresh tap clears proxy choice',
+    appSrc.includes("else { triedUrls = new Set([c.url]); proxyForUrl = ''; }")
+    && appSrc.includes('function playViaProxy()'));
+  check('proxy: label in all 5 languages',
+    (appSrc.match(/proxyLabel:/g) || []).length === 5);
+  check('proxy: worker is mahvareh-proxy, separate from stats worker',
+    proxyToml.includes('name = "mahvareh-proxy"')
+    && !proxySrc.includes('analytics') && !proxySrc.includes('/event'));
+  check('proxy: allowlist mirrors NO_CORS_HOSTS (35 entries)',
+    D.NO_CORS_HOSTS.length === 35
+    && D.NO_CORS_HOSTS.every((h) => proxySrc.includes("'" + h + "'")));
+  check('proxy: signed rewritten URLs + https/private rejection',
+    proxySrc.includes('HMAC') && proxySrc.includes('isPrivateHost')
+    && proxySrc.includes("u.protocol !== 'https:'"));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

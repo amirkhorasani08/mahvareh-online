@@ -1,16 +1,22 @@
-// Watch Satellite TV — service worker (PWA).
+// Mahvareh Online — service worker (PWA).
 // Caches the app shell (same-origin files) so the app loads fast and
 // can be installed. Playlists and video streams are NEVER cached —
 // they are live network data, and analytics (/event) always goes to
 // the network.
-const CACHE = 'mahvareh-v6';
+const CACHE = 'mahvareh-v20-tv-round2';
+// NOTE: subtitles-worker.js and the Whisper model are deliberately
+// NOT precached — live subtitles load lazily on first tap only.
 const SHELL = [
   './',
   './index.html',
   './app.js',
   './data.js',
+  './quality.json',
   './styles.css',
+  './fonts/vazirmatn-vf.woff2',
   './hls.min.js',
+  './mp4-muxer.js',
+  './rec-mp4.js',
   './telegram-web-app.js',
   './manifest.webmanifest',
   './icon-192.png',

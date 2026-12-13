@@ -1,0 +1,49 @@
+#EXTM3U
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219751.png" group-title="ترکی" ,Beyaz
+https://beyaztv-live.daioncdn.net/beyaztv/beyaztv.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219519.png" group-title="ترکی" ,Dream Turk
+https://live.duhnet.tv/S2/HLS_LIVE/dreamturknp/playlist.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219566.png" group-title="ترکی" ,Haber Global
+https://ensonhaber-live.ercdn.net/haberglobal/haberglobal.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219755.png" group-title="ترکی" ,Halk Tv
+https://halktv-live.daioncdn.net/halktv/halktv.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219758.png" group-title="ترکی" ,NUMBER 1 TURK
+https://b01c02nl.mediatriple.net/videoonlylive/mtkgeuihrlfwlive/broadcast_5c9e187770143.smil/playlist.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219743.png" group-title="ترکی" ,TRT 3 - TBMM TV
+https://meclistv-live.ercdn.net/meclistv/meclistv_720p.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219745.png" group-title="ترکی" ,TRT AVAZ
+https://tv-trtavaz.medya.trt.com.tr/master.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219740.png" group-title="ترکی" ,TRT Arabi
+https://tv-trtarabi.medya.trt.com.tr/master.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219739.png" group-title="ترکی" ,TRT Eba ILK
+https://tv-e-okul00.medya.trt.com.tr/master.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219739.png" group-title="ترکی" ,TRT Haber
+https://tv-trthaber.medya.trt.com.tr/master.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219749.png" group-title="ترکی" ,TRT MUZIK
+https://tv-trtmuzik.medya.trt.com.tr/master.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219765.png" group-title="ترکی" ,Ton Tv
+https://live.artidijitalmedya.com/artidijital_tontv/tontv/playlist.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219494.png" group-title="ترکی" ,آ تی‌وی
+https://rnttwmjcin.turknet.ercdn.net/lcpmvefbyo/atv/atv.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219722.png" group-title="ترکی" ,استار تی‌وی
+https://dogus.daioncdn.net/startv/startv_720p.m3u8?app=startv_web&ce=3
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219739.png" group-title="ترکی" ,تی ار تی 1
+https://trt.daioncdn.net/trt-1/master.m3u8?app=web
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219527.jpg" group-title="ترکی" ,تی ار تی ترک
+https://tv-trtturk.medya.trt.com.tr/master.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219458.png" group-title="ترکی" ,تی‌وی 360
+https://turkmedya-live.ercdn.net/tv360/tv360.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219733.png" group-title="ترکی" ,تی‌وی ۲
+https://teve2.duhnet.tv/S2/HLS_LIVE/teve2np/playlist.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219454.png" group-title="ترکی" ,تی‌وی ۲۴
+https://turkmedya-live.ercdn.net/tv24/tv24.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219771.png" group-title="ترکی" ,تی‌وی ۸
+https://rkhubpaomb.turknet.ercdn.net/fwjkgpasof/tv8/tv8.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219715.png" group-title="ترکی" ,شو تی‌وی
+https://ciner.daioncdn.net/showtv/showtv.m3u8?ce=3&app=4bc856ef-4c68-4a94-bc87-37dfaaa66558
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219444.jpg" group-title="ترکی" ,کانال 7
+https://kanal7-live.daioncdn.net/kanal7/kanal7.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219583.png" group-title="ترکی" ,کانال دی
+https://live.duhnet.tv/S2/HLS_LIVE/kanalddainp/playlist.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219753.png" group-title="ترکی" ,یورو دی
+https://live.duhnet.tv/S2/HLS_LIVE/eurodnp/playlist.m3u8

@@ -65,7 +65,11 @@ function makeEl(tag = 'div') {
     _innerHTML: '',
     appendChild(c) { this.children.push(c); return c; },
     replaceWith(c) { /* logo fallback: no-op in stub */ },
-    addEventListener() {},
+    _listeners: {},
+    addEventListener(type, fn) { (this._listeners[type] = this._listeners[type] || []).push(fn); },
+    removeEventListener(type, fn) {
+      if (this._listeners[type]) this._listeners[type] = this._listeners[type].filter((f) => f !== fn);
+    },
     setAttribute() {},
     getAttribute() { return null; },
     removeAttribute() {},
@@ -162,17 +166,28 @@ const chipsEl = getEl('chips');
 const statusEl = getEl('status');
 const countEl = getEl('count');
 const overlayEl = getEl('playerOverlay');
+const emptyEl = getEl('empty');
 
-await waitFor(() => gridEl.children.length > 0, 30000, 'fas feed grid to render');
+// Initial load (2026-12-12): skeleton placeholder tiles while the
+// first feed fetch is in flight — NOT the «چیزی پیدا نشد» empty
+// text. init() renders synchronously up to its first await.
+check('initial load shows skeleton tiles', gridEl.children.length === 12
+  && gridEl.children.every((c) => String(c.children[0].className).includes('skel-tile')),
+  'got ' + gridEl.children.length + ' children');
+check('initial load hides the empty text', emptyEl.hidden === true);
+
+await waitFor(() => gridEl.children.length === 60, 30000, 'fas feed grid to render');
 check('fas feed rendered (first page, 60 tiles)', gridEl.children.length === 60, 'got ' + gridEl.children.length);
+check('skeleton gone after load', !gridEl.children.some((c) => String(c.children[0].className).includes('skel-tile')));
+check('empty text stays hidden with tiles present', emptyEl.hidden === true);
 // The TV sandbox has no native HLS (canPlayType ''), so the no-CORS
-// filter applies — 67 no-CORS rows are hidden (17 ib.abntv.live incl.
-// GEM, 25 cp12.adabmedia.com, 7 piraxy.tamashaland.com, 4 Iran
-// International alternates, 14 assorted), exactly like Android on
-// the phone app: 470 - 141 = 329 (141 = previous 71 + 70 Telewebion
-// Aburayhan alternate rows added 2026-12-11; the VOA alternate has
-// CORS * so it stays visible). A TV browser WITH native HLS would
-// show all 470.
+// filter applies — 141 no-CORS rows are hidden (abntv GEM family,
+// cp12.adabmedia.com, piraxy.tamashaland.com, Iran International
+// alternates, Telewebion Aburayhan alternates added 2026-12-11; the
+// VOA alternate has CORS * so it stays visible): 470 - 141 = 329.
+// A TV browser WITH native HLS shows all 470 and attempts them
+// natively (watchdog below); Android phones do the same since
+// 2026-12-12.
 check('count text shows 329 (470 minus 141 no-CORS rows)', String(countEl.textContent).includes('۳۲۹'), JSON.stringify(countEl.textContent));
 check('status cleared after load', statusEl.textContent === '', JSON.stringify(statusEl.textContent));
 check('chips rendered: fav + 194 feeds', chipsEl.children.length === 195, 'got ' + chipsEl.children.length);
@@ -180,17 +195,27 @@ check('cols is 6 at 1920px wide', ev('cols') === 6, 'got ' + ev('cols'));
 check('initial focus: grid, first tile', ev('focusZone') === 'grid' && ev('focusIndex') === 0);
 check('focused tile has the focus ring', gridEl.children[0].children[0].classList.contains('focused'));
 
-// D-pad: Right / Down / Left / Up across the grid.
-key('ArrowRight');
-check('ArrowRight moves focus to tile 1', ev('focusIndex') === 1);
+// D-pad across the grid. Language is fa (RTL): index 0 is the
+// RIGHTMOST tile, so ArrowLeft (visually left) is index+1 and
+// ArrowRight is index-1. (Reza's TV 2026-12-13: arrows were
+// reversed — left went right.)
+key('ArrowLeft');
+check('RTL ArrowLeft moves focus visually left to tile 1', ev('focusIndex') === 1);
 key('ArrowDown');
 check('ArrowDown moves one row (tile 7)', ev('focusIndex') === 7, 'got ' + ev('focusIndex'));
-key('ArrowLeft');
-check('ArrowLeft moves focus to tile 6', ev('focusIndex') === 6);
+key('ArrowRight');
+check('RTL ArrowRight moves focus visually right to tile 6', ev('focusIndex') === 6);
 key('ArrowUp');
 check('ArrowUp moves back to tile 0', ev('focusIndex') === 0);
+key('ArrowRight');
+check('RTL ArrowRight clamps at the rightmost tile (focus never lost)', ev('focusZone') === 'grid' && ev('focusIndex') === 0);
+// LTR is the mirror image: ArrowRight is index+1, ArrowLeft index-1.
+ev("applyLang('en')");
+key('ArrowRight');
+check('LTR ArrowRight moves focus to tile 1', ev('focusIndex') === 1);
 key('ArrowLeft');
-check('ArrowLeft clamps at the first tile (focus never lost)', ev('focusZone') === 'grid' && ev('focusIndex') === 0);
+check('LTR ArrowLeft moves focus back to tile 0', ev('focusIndex') === 0);
+ev("applyLang('fa')");
 
 // Up from the first row reaches the chips, then the language select.
 key('ArrowUp');
@@ -228,10 +253,10 @@ check('search clear button hides again', searchClearEl.hidden === true);
 const thirdChipKey = ev('chipEls[2]._feedKey');
 key('3');
 check('number key 3 selects the 3rd feed chip', ev('currentFeed') === thirdChipKey, 'got ' + ev('currentFeed') + ', want ' + thirdChipKey);
-await waitFor(() => gridEl.children.length > 0 && ev('currentFeed') === thirdChipKey, 30000, 'third feed to load');
+await waitFor(() => ev('feedPhase') === 'ready' && ev('channels.length') > 0 && ev('currentFeed') === thirdChipKey, 30000, 'third feed to load');
 // Back to the Iran feed for the play test.
 key('2');
-await waitFor(() => gridEl.children.length > 0 && ev('currentFeed') === 'fas', 30000, 'fas feed to reload');
+await waitFor(() => ev('feedPhase') === 'ready' && ev('channels.length') > 100 && ev('currentFeed') === 'fas', 30000, 'fas feed to reload');
 
 // Enter plays the focused channel; Back returns to the grid.
 key('Enter');
@@ -250,13 +275,13 @@ check('exit button exists in the player', !!exitBtnEl);
 key('Enter');
 check('player re-opens for the exit test', ev('playerOpen') === true);
 check('player focus still defaults to Back', ev('focusZone') === 'player' && ev('focusedElement()') === getEl('backBtn'));
-key('ArrowRight');
-check('ArrowRight from Back reaches the sleep button', ev('focusedElement()') === getEl('sleepBtn'));
+key('ArrowLeft');
+check('RTL ArrowLeft from Back reaches the sleep button (visually left)', ev('focusedElement()') === getEl('sleepBtn'));
 key('Enter');
 check('sleep timer arms from the player bar', ev('sleepEndsAt') > Date.now());
 ev('clearSleep()');
-key('ArrowRight');
-check('ArrowRight from sleep reaches the exit button', ev('focusedElement()') === exitBtnEl);
+key('ArrowLeft');
+check('RTL ArrowLeft from sleep reaches the exit button', ev('focusedElement()') === exitBtnEl);
 key('Enter');
 check('Enter on the exit button closes the player', ev('playerOpen') === false && overlayEl.hidden === true);
 
@@ -377,8 +402,9 @@ const waitQualityFetch = async (before, label) => {
 
 const qBtn = getEl('qualityBtn');
 const videoEl = getEl('video');
-const qch = ev('feedCache.get("fas").rows.find(r => r.url.includes(".m3u8"))');
-check('seed: an HLS channel exists for the TV quality test', !!qch);
+// CORS channel only: a no-CORS row skips the quality fetch entirely.
+const qch = ev('feedCache.get("fas").rows.find(r => r.url.includes(".m3u8") && !isNoCorsUrl(r.url))');
+check('seed: a CORS HLS channel exists for the TV quality test', !!qch);
 sandbox.__qch = qch;
 const variantUrl = (rel) => new URL(rel, qch.url).href;
 const lastHls = () => FakeHls.instances[FakeHls.instances.length - 1];
@@ -397,8 +423,8 @@ await waitQualityFetch(calls, 'TV quality button appears for a 3-level stream');
 check('TV quality button appears for a 3-level stream', qBtn.hidden === false);
 check('TV quality starts at Auto', qBtn.textContent === 'خودکار', JSON.stringify(qBtn.textContent));
 check('TV focus stays on Back when the quality button appears', ev('focusedElement()') === getEl('backBtn'));
-key('ArrowLeft');
-check('TV ArrowLeft from Back reaches the quality button', ev('focusedElement()') === qBtn);
+key('ArrowRight');
+check('TV RTL ArrowRight from Back reaches the quality button (visually right)', ev('focusedElement()') === qBtn);
 key('Enter');
 check('TV Enter cycles to 1080p (variant URL loaded)', qBtn.textContent === '1080p' && lastHls().loadedUrl === variantUrl('1080p.m3u8'), 'label=' + qBtn.textContent + ' url=' + lastHls().loadedUrl);
 key('Enter');
@@ -427,8 +453,8 @@ check('TV native HLS creates no hls.js instance', FakeHls.instances.length === 0
 await waitQualityFetch(calls, 'TV quality button appears with native HLS');
 check('TV quality button APPEARS with native HLS (variant URLs)', qBtn.hidden === false, 'hidden=' + qBtn.hidden);
 check('TV focus stays on Back when the button appears (native)', ev('focusedElement()') === getEl('backBtn'));
-key('ArrowLeft');
-check('TV ArrowLeft from Back reaches the quality button (native)', ev('focusedElement()') === qBtn);
+key('ArrowRight');
+check('TV RTL ArrowRight from Back reaches the quality button (native)', ev('focusedElement()') === qBtn);
 key('Enter');
 check('TV native Enter cycles to 1080p (video.src reloaded)', qBtn.textContent === '1080p' && videoEl.src === variantUrl('1080p.m3u8'), 'label=' + qBtn.textContent + ' src=' + videoEl.src);
 key('Enter');
@@ -462,6 +488,188 @@ check('tv app has no Telegram dependency (no WebApp/CloudStorage/initData/tgclou
   && !tvSrc.includes('initData') && !tvSrc.includes('tgcloud'));
 check('tv app loads the shared data.js (no duplicated channel data)',
   !tvSrc.includes('const FEEDS =') && !tvSrc.includes('function parseM3u'));
+
+
+check('TV quality badge: rendered in grid tiles', (() => {
+  const found = [];
+  const walk = (el) => { if (!el || typeof el !== 'object') return;
+    if (String(el.className || '').includes('quality-badge')) found.push(el.textContent);
+    (el.children || []).forEach(walk); };
+  walk(gridEl);
+  return found.length > 0;
+})());
+
+// --- 2026-12-12 CORS fallback chain on TV (native watchdog + embed;
+// no VLC on TV). Simulate a native-HLS TV browser, play a no-CORS
+// channel with a shrunk watchdog and no buffered data: the fail
+// state must show «منبع دیگه» focused, not hang on «در حال پخش…».
+{
+  const gemSeries = ev('feedCache.get("fas").rows.find(r => r.name.includes("جم سریس"))');
+  check('seed: جم سریس (cp12, no-CORS) in TV fas rows', !!gemSeries);
+  sandbox.__gem = gemSeries;
+  ev('NATIVE_HLS = true');
+  ev('NATIVE_ATTEMPT_TIMEOUT_MS = 30');
+  videoEl.readyState = 0;
+  FakeHls.instances = [];
+  ev('play(__gem)');
+  check('TV cors: native attempt sets video.src, no hls.js instance',
+    videoEl.src === gemSeries.url && FakeHls.instances.length === 0,
+    'src=' + videoEl.src + ' hls=' + FakeHls.instances.length);
+  await new Promise((r) => setTimeout(r, 250));
+  check('TV cors: watchdog failure shows منبع دیگه focused',
+    getEl('altBtn').hidden === false && ev('focusedElement()') === getEl('altBtn'),
+    'altBtn.hidden=' + getEl('altBtn').hidden);
+  ev('NATIVE_ATTEMPT_TIMEOUT_MS = 8000');
+  // Dormant iframe embed: renders iframe, hides video; exiting the
+  // player tears it down and restores the video element.
+  sandbox.__embedCh = { id: 'fas|https://example.com/x.m3u8', feed: 'fas', name: 'Embed TV', url: 'https://example.com/x.m3u8', logo: '', group: '', tvgId: null, embed: 'https://example.com/player' };
+  ev('play(__embedCh)');
+  check('TV embed: iframe shown with embed url, video hidden',
+    getEl('embedFrame').hidden === false && getEl('embedFrame').src === 'https://example.com/player'
+    && videoEl.hidden === true);
+  key('Escape');
+  check('TV embed: exit tears iframe down, video restored',
+    getEl('embedFrame').hidden === true && videoEl.hidden === false
+    && ev('playerOpen') === false);
+  ev('NATIVE_HLS = false');
+}
+
+// --- 2026-12-12 sticky playback-error regression (same as phone) ---
+// A stale error queued by a failed/reset load must not fail the
+// next channel selected on the TV either.
+{
+  const fireVideo = (type) => {
+    [...(videoEl._listeners[type] || [])].forEach((fn) => fn({ type }));
+    const prop = videoEl['on' + type];
+    if (typeof prop === 'function') prop({ type });
+  };
+  const mkCh = (name, slug) => ({
+    id: 'fas|https://example.com/' + slug + '.m3u8', feed: 'fas', name,
+    url: 'https://example.com/' + slug + '.m3u8', logo: '', group: '', tvgId: null,
+  });
+  sandbox.fetch = async (url, opts) => {
+    if (String(url).toLowerCase().includes('.m3u8')) {
+      return { ok: true, text: async () => MASTER_1 };
+    }
+    return realFetch(url, opts);
+  };
+  ev('NATIVE_HLS = true');
+  videoEl.play = () => Promise.resolve();
+  const playerStatusEl = getEl('playerStatus');
+
+  sandbox.__tvFailA = mkCh('کانال خراب الف', 'tv-fail-a');
+  ev('play(__tvFailA)');
+  videoEl.currentSrc = sandbox.__tvFailA.url;
+  videoEl.error = null;
+  videoEl.networkState = 2;
+  fireVideo('loadstart');
+  videoEl.error = { code: 4 };
+  videoEl.networkState = 3;
+  fireVideo('error');
+  check('TV sticky-error: channel A failure shows منبع دیگه',
+    getEl('altBtn').hidden === false && String(playerStatusEl.textContent).includes('پخش نشد'),
+    JSON.stringify(playerStatusEl.textContent));
+
+  sandbox.__tvWorkB = mkCh('کانال سالم ب', 'tv-work-b');
+  ev('play(__tvWorkB)');
+  videoEl.currentSrc = sandbox.__tvWorkB.url;
+  videoEl.error = null;
+  videoEl.networkState = 2;
+  fireVideo('error'); // stale, queued by A's failed/reset load
+  check('TV sticky-error: stale error does not fail working channel B',
+    getEl('altBtn').hidden === true && !String(playerStatusEl.textContent).includes('پخش نشد'),
+    JSON.stringify(playerStatusEl.textContent));
+  fireVideo('loadstart');
+  videoEl.paused = false;
+  videoEl.readyState = 4;
+  fireVideo('playing');
+  check('TV sticky-error: B plays immediately after A failed',
+    getEl('altBtn').hidden === true
+    && String(playerStatusEl.textContent).includes('کانال سالم ب'),
+    JSON.stringify(playerStatusEl.textContent));
+
+  sandbox.__tvFailC = mkCh('کانال خراب ج', 'tv-fail-c');
+  ev('play(__tvFailC)');
+  videoEl.currentSrc = sandbox.__tvFailC.url;
+  videoEl.error = null;
+  videoEl.networkState = 2;
+  fireVideo('error'); // stale again: ignored
+  check('TV sticky-error: stale error ignored before C loadstart',
+    getEl('altBtn').hidden === true);
+  fireVideo('loadstart');
+  videoEl.error = { code: 4 };
+  videoEl.networkState = 3;
+  fireVideo('error');
+  check('TV sticky-error: C shows its own failure',
+    getEl('altBtn').hidden === false && String(playerStatusEl.textContent).includes('پخش نشد'),
+    JSON.stringify(playerStatusEl.textContent));
+
+  // Stale play() rejection from the previous channel.
+  let rejectPrev = null;
+  videoEl.play = () => new Promise((_, rej) => { rejectPrev = rej; });
+  sandbox.__tvPrevD = mkCh('کانال قبلی د', 'tv-prev-d');
+  ev('play(__tvPrevD)');
+  videoEl.play = () => Promise.resolve();
+  sandbox.__tvWorkE = mkCh('کانال سالم ه', 'tv-work-e');
+  ev('play(__tvWorkE)');
+  videoEl.currentSrc = sandbox.__tvWorkE.url;
+  videoEl.error = null;
+  videoEl.networkState = 2;
+  rejectPrev(new Error('AbortError: interrupted by a new load request'));
+  await new Promise((r) => setTimeout(r, 50));
+  check('TV sticky-error: stale play() rejection does not fail new channel',
+    getEl('altBtn').hidden === true && !String(playerStatusEl.textContent).includes('پخش نشد'),
+    JSON.stringify(playerStatusEl.textContent));
+
+  sandbox.fetch = realFetch;
+  ev('NATIVE_HLS = false');
+  videoEl.error = null;
+  videoEl.networkState = 0;
+}
+
+
+// --- TV round 2 (Reza's Android TV, 2026-12-13) ---
+// Focus restore: play a channel beyond the first rendered page
+// (index 150 > PAGE_SIZE 60); play() re-renders page 1, so exit must
+// expand pagination and land focus back on tile 150, not clamp to 59.
+{
+  if (ev('playerOpen')) key('Escape');
+  check('round2 seed: fas list longer than 150', ev('channels.length') > 150, 'got ' + ev('channels.length'));
+  ev('play(channels[150])');
+  check('round2: player opens for tile 150', ev('playerOpen') === true && ev('lastGridIndex') === 150);
+  key('Escape');
+  check('round2: exit restores focus to tile 150', ev('focusZone') === 'grid' && ev('focusIndex') === 150,
+    'zone=' + ev('focusZone') + ' index=' + ev('focusIndex'));
+  check('round2: pagination expanded to include tile 150', ev('renderedCount') > 150 && ev('tileEls.length') > 150);
+  // Alternate source must not steal the return position.
+  ev('play(channels[150])');
+  sandbox.__altCh = { id: 'x|alt', feed: 'fas', name: 'Alt', url: 'https://example.com/alt.m3u8', logo: '', group: '', tvgId: null };
+  ev('play(__altCh, true)');
+  check('round2: alternate keeps return index 150', ev('lastGridIndex') === 150);
+  key('Escape');
+  check('round2: exit after alternate returns to tile 150', ev('focusIndex') === 150);
+  // Android Back handler: player -> grid (true), search -> feed
+  // (true), root -> false (Android exits).
+  check('round2: back handler installed', typeof sandbox.window.__mahvarehHandleBack === 'function');
+  ev('play(channels[3])');
+  check('round2: back in player closes player, consumed', sandbox.window.__mahvarehHandleBack() === true && ev('playerOpen') === false);
+  check('round2: back at root not consumed (app may exit)', sandbox.window.__mahvarehHandleBack() === false);
+  ev('searchQuery = "شبکه"');
+  check('round2: back in search clears search, consumed', sandbox.window.__mahvarehHandleBack() === true && ev('searchQuery') === '');
+  await waitFor(() => ev('channels.length') > 100, 30000, 'feed restored after back-clear search');
+  // Player bar layout guards (half-cut buttons): video must not be
+  // height:100% of the wrap, native controls hidden, bar padded.
+  check('round2: video is flex-sized, not height:100%',
+    tvCss.includes('.video-wrap video { flex: 1; min-height: 0;'));
+  check('round2: native video controls hidden in CSS',
+    tvCss.includes('video::-webkit-media-controls'));
+  check('round2: player bar overscan padding',
+    tvCss.includes('padding: 24px 56px 48px;'));
+  const tvHtml = readFileSync(join(TV, 'index.html'), 'utf-8');
+  check('round2: TV video has no controls attribute', !/<video[^>]*\scontrols[\s>]/.test(tvHtml));
+  check('round2: TV Vazirmatn bundled locally, no Google Fonts',
+    tvCss.includes("url('../fonts/vazirmatn-vf.woff2')") && !tvHtml.includes('fonts.googleapis.com'));
+}
 
 server.close();
 console.log(`\n${passed} passed, ${failed} failed`);

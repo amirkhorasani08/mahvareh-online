@@ -40,7 +40,11 @@ function makeEl(tag = 'div') {
     _innerHTML: '',
     appendChild(c) { this.children.push(c); return c; },
     replaceWith(c) { /* logo fallback: no-op in stub */ },
-    addEventListener() {},
+    _listeners: {},
+    addEventListener(type, fn) { (this._listeners[type] = this._listeners[type] || []).push(fn); },
+    removeEventListener(type, fn) {
+      if (this._listeners[type]) this._listeners[type] = this._listeners[type].filter((f) => f !== fn);
+    },
     setAttribute() {},
     getAttribute() { return null; },
     removeAttribute() {},
@@ -48,7 +52,10 @@ function makeEl(tag = 'div') {
     pause() {},
     play() { return Promise.resolve(); },
     scrollIntoView() {},
-    canPlayType() { return ''; },
+    // Native-HLS capable (Android Chrome / recent desktop Chrome /
+    // iOS): no-CORS rows are VISIBLE and attempted natively, so the
+    // fas count is the full 470. Sections below flip this per case.
+    canPlayType(t) { return String(t).includes('mpegurl') ? 'maybe' : ''; },
     requestFullscreen() { return Promise.resolve(); },
   };
   Object.defineProperty(el, 'innerHTML', {
@@ -133,9 +140,21 @@ const listEl = getEl('list');
 const chipsEl = getEl('chips');
 const statusEl = getEl('status');
 const countEl = getEl('count');
+const emptyEl = getEl('empty');
 
-await waitFor(() => listEl.children.length > 0, 30000, 'fas feed list to render');
+// Initial load (2026-12-12): while the first feed fetch is in
+// flight the list shows skeleton placeholder rows — NOT the
+// «چیزی پیدا نشد» empty text (Reza's screenshot). init() renders
+// synchronously up to its first await, so this is observable now.
+check('initial load shows skeleton rows', listEl.children.length === 6
+  && listEl.children.every((c) => String(c.className).includes('skel-row')),
+  'got ' + listEl.children.length + ' children');
+check('initial load hides the empty text', emptyEl.hidden === true);
+
+await waitFor(() => listEl.children.length === 100, 30000, 'fas feed list to render');
 check('fas feed rendered (first page, 100 rows)', listEl.children.length === 100, 'got ' + listEl.children.length);
+check('skeleton gone after load', !listEl.children.some((c) => String(c.className).includes('skel-row')));
+check('empty text stays hidden with rows present', emptyEl.hidden === true);
 check('count text shows 470 (fa digits)', String(countEl.textContent).includes('۴۷۰'), JSON.stringify(countEl.textContent));
 check('status cleared after load', statusEl.textContent === '', JSON.stringify(statusEl.textContent));
 check('chips rendered: fav + 194 feeds', chipsEl.children.length === 195, 'got ' + chipsEl.children.length);
@@ -255,8 +274,10 @@ const waitQualityFetch = async (before, label) => {
 
 const qualityBtn = getEl('qualityBtn');
 const videoEl = getEl('video');
-const qch = ev('feedCache.get("fas").rows.find(r => r.url.includes(".m3u8"))');
-check('seed: an HLS channel exists for the quality test', !!qch);
+// CORS channel only: a no-CORS row would take the native-attempt
+// path and never create an hls.js instance or fetch quality levels.
+const qch = ev('feedCache.get("fas").rows.find(r => r.url.includes(".m3u8") && !isNoCorsUrl(r.url))');
+check('seed: a CORS HLS channel exists for the quality test', !!qch);
 sandbox.__qch = qch;
 const variantUrl = (rel) => new URL(rel, qch.url).href;
 const lastHls = () => FakeHls.instances[FakeHls.instances.length - 1];
@@ -303,8 +324,13 @@ check('quality button hidden for a single-variant stream', qualityBtn.hidden ===
 // but the button MUST still appear, because quality now comes from
 // the master playlist, not from an hls.js level API (this is the
 // 2026-12-04 fix for Reza's report: no button on his iPhone).
+// Since the 2026-12-12 recording merge, native-first also requires
+// an Apple UA (preferNativeHls) — desktop/Android Chrome answer
+// canPlayType 'maybe' too but must get hls.js so recording can anchor
+// on fragments. Simulate the iPhone UA for this section.
 masterText = MASTER_3;
 getEl('video').canPlayType = () => 'maybe';
+sandbox.navigator.userAgent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
 FakeHls.instances = [];
 calls = qualityFetchCalls;
 ev('play(__qch)');
@@ -321,6 +347,7 @@ check('native HLS cycle 3 → 480p reloads video.src', qualityBtn.textContent ==
 ev('cycleQuality()');
 check('native HLS cycle 4 → Auto reloads master URL', qualityBtn.textContent === 'خودکار' && videoEl.src === qch.url, 'label=' + qualityBtn.textContent + ' src=' + videoEl.src);
 getEl('video').canPlayType = () => '';
+sandbox.navigator.userAgent = 'Mozilla/5.0 (X11; Linux x86_64)';
 // Fetch failure (CORS blocked): the button stays hidden and
 // playback is unaffected — play() still loads the master URL.
 fetchShouldFail = true;
@@ -356,6 +383,384 @@ check('radio: feed rows load locally', await (async () => {
   const rows = await ev('getFeedRows("radio")');
   return rows.length === 60 && rows.some((r) => r.name === 'رادیو ایران');
 })());
+
+// --- 2026-12-12 recording (morteza08 PR #1) ---
+check('recording: button present with idle label', (() => {
+  ev('updateRecBtn()');
+  return getEl('recBtn').textContent.includes('ضبط');
+})(), getEl('recBtn').textContent);
+check('recording: inactive before start', ev('recIsActive()') === false);
+check('recording: time/size formatters', ev('recFmtTime(65000)') === '1:05' && ev('recFmtSize(1500000)') === '1.4 MB');
+
+
+// --- 2026-12-12 quality badges (behavior) ---
+check('quality badge: rendered in fas list rows', (() => {
+  const found = [];
+  const walk = (el) => { if (!el || typeof el !== 'object') return;
+    if (String(el.className || '').includes('quality-badge')) found.push(el.textContent);
+    (el.children || []).forEach(walk); };
+  walk(listEl);
+  return found.length > 0 && found.every((t) => /^(4K|1440p|1080p|720p|576p|480p|SD)$/.test(t));
+})());
+check('quality badge: probed map merged (setQualityMap)', (() => {
+  ev('setQualityMap({"https://example.com/q.m3u8": 1080})');
+  return ev('channelQuality({name:"Foo",url:"https://example.com/q.m3u8",feed:"fas"}).label') === '1080p';
+})());
+
+
+// --- 2026-12-12 live subtitles prototype (behavior) ---
+// Fake Worker + Web Audio graph: proves lazy load (nothing exists
+// before the tap), progress %, ready -> capture, 8 s window ->
+// 16 kHz transcribe message, caption render, toggle-off keeping
+// the audible source->destination path, re-enable reusing the
+// same source, and the exact-silence (no-CORS) verdict.
+class FakeAudioNode {
+  constructor(name) { this.name = name; this.connections = []; this.disconnects = []; }
+  connect(n) { this.connections.push(n); return n; }
+  disconnect(n) {
+    this.disconnects.push(n || null);
+    this.connections = n ? this.connections.filter((x) => x !== n) : [];
+  }
+}
+class FakeAudioContext {
+  static instances = [];
+  constructor() {
+    this.sampleRate = 48000;
+    this.state = 'running';
+    this.destination = new FakeAudioNode('destination');
+    this.audioWorklet = { addModule: async () => {} };
+    this.source = null;
+    this.sourceCount = 0;
+    FakeAudioContext.instances.push(this);
+  }
+  createMediaElementSource() {
+    this.sourceCount++;
+    this.source = new FakeAudioNode('source');
+    return this.source;
+  }
+  createGain() { const n = new FakeAudioNode('gain'); n.gain = { value: 1 }; return n; }
+  createScriptProcessor() { return new FakeAudioNode('script'); }
+  async resume() { this.state = 'running'; }
+}
+class FakeAudioWorkletNode extends FakeAudioNode {
+  static instances = [];
+  constructor() {
+    super('worklet');
+    this.port = { onmessage: null };
+    FakeAudioWorkletNode.instances.push(this);
+  }
+}
+class FakeSubtitleWorker {
+  static instances = [];
+  constructor(url, opts) {
+    this.url = url; this.opts = opts; this.messages = []; this.terminated = false;
+    FakeSubtitleWorker.instances.push(this);
+  }
+  postMessage(msg) { this.messages.push(msg); }
+  terminate() { this.terminated = true; }
+}
+sandbox.Worker = FakeSubtitleWorker;
+sandbox.AudioWorkletNode = FakeAudioWorkletNode;
+sandbox.Blob = Blob;
+sandbox.window.AudioContext = FakeAudioContext;
+check('subtitles: lazy — no worker/audio graph before tap',
+  FakeSubtitleWorker.instances.length === 0 && FakeAudioContext.instances.length === 0
+  && ev('subState') === 'off');
+check('subtitles: button label rendered', getEl('subtitleBtn').textContent.includes('زیرنویس زنده'),
+  getEl('subtitleBtn').textContent);
+sandbox.__subch = { id: 'fas|https://example.com/live.m3u8', feed: 'fas', name: 'شبکه تست', url: 'https://example.com/live.m3u8', logo: '', group: '', tvgId: null };
+ev('currentChannel = __subch');
+// Simulate the iOS native-HLS path: no hls.js instance, the
+// element itself holds the (CORS-known) stream, no crossOrigin.
+ev('hls = null; currentStreamUrl = __subch.url');
+videoEl.src = sandbox.__subch.url;
+videoEl.crossOrigin = null;
+videoEl.paused = false;
+videoEl.ended = false;
+videoEl.readyState = 4;
+videoEl.currentTime = 0;
+await ev('toggleSubtitles()');
+const subWorker = FakeSubtitleWorker.instances[0];
+const subCtx = FakeAudioContext.instances[0];
+check('subtitles: tap creates module worker + load message',
+  !!subWorker && subWorker.url === 'subtitles-worker.js' && subWorker.opts.type === 'module'
+  && subWorker.messages.some((m) => m.type === 'load') && ev('subState') === 'loading');
+check('subtitles: audible path connected, capture not yet',
+  !!subCtx && subCtx.source.connections.includes(subCtx.destination)
+  && subCtx.source.connections.length === 1 && ev('subCaptureConnected') === false);
+check('subtitles: CORS-known native path reloads in CORS mode',
+  videoEl.crossOrigin === 'anonymous' && ev('subCrossOrigin') === true
+  && videoEl.src === sandbox.__subch.url,
+  'crossOrigin=' + videoEl.crossOrigin + ' src=' + videoEl.src);
+subWorker.onmessage({ data: { type: 'progress', file: 'onnx/encoder_model_quantized.onnx', loaded: 50, total: 100 } });
+check('subtitles: download progress shown (overlay + bar + button)',
+  ev('subProgressPct') === 50 && getEl('subtitleText').textContent.includes('۵۰')
+  && getEl('subtitleProgressBar').style.width === '50%'
+  && getEl('subtitleBtn').textContent.includes('۵۰'),
+  getEl('subtitleText').textContent + ' / ' + getEl('subtitleBtn').textContent);
+subWorker.onmessage({ data: { type: 'ready' } });
+const captureNode = FakeAudioWorkletNode.instances[0];
+check('subtitles: ready connects capture tap, listening overlay',
+  ev('subState') === 'on' && ev('subCaptureConnected') === true
+  && subCtx.source.connections.includes(captureNode)
+  && getEl('subtitleText').textContent.includes('گوش دادن'));
+const pcm = new Float32Array(8 * 48000);
+for (let i = 0; i < pcm.length; i++) pcm[i] = 0.2 * Math.sin(i / 20);
+sandbox.__pcm = pcm;
+videoEl.currentTime = 8;
+ev('handleSubtitlePcm(__pcm)');
+const transcribeMsg = subWorker.messages.find((m) => m.type === 'transcribe');
+check('subtitles: 8s window downsampled to 16kHz for the worker',
+  !!transcribeMsg && transcribeMsg.audio.length === 128000 && ev('subBusy') === true);
+check('subtitles: downsample unit (48k -> 16k)',
+  ev('subtitleDownsample(new Float32Array(48000).fill(0.1), 48000).length') === 16000);
+subWorker.onmessage({ data: { type: 'result', id: transcribeMsg.id, text: 'این یک زیرنویس آزمایشی است', ms: 10 } });
+check('subtitles: caption rendered in overlay',
+  getEl('subtitleOverlay').hidden === false
+  && getEl('subtitleText').textContent === 'این یک زیرنویس آزمایشی است'
+  && ev('subBusy') === false);
+await ev('toggleSubtitles()');
+check('subtitles: toggle off disconnects capture, keeps audible path + worker',
+  ev('subState') === 'off' && ev('subCaptureConnected') === false
+  && subCtx.source.connections.length === 1
+  && subCtx.source.connections[0] === subCtx.destination
+  && subWorker.terminated === false && getEl('subtitleOverlay').hidden === true);
+check('subtitles: toggle off restores crossOrigin=null',
+  videoEl.crossOrigin === null && ev('subCrossOrigin') === false
+  && videoEl.src === sandbox.__subch.url);
+await ev('toggleSubtitles()');
+check('subtitles: re-enable reuses same source/context, capture reconnected',
+  ev('subState') === 'on' && FakeAudioContext.instances.length === 1
+  && subCtx.sourceCount === 1 && ev('subCaptureConnected') === true
+  && subCtx.source.connections.includes(captureNode));
+check('subtitles: re-enable reapplies crossOrigin anonymous',
+  videoEl.crossOrigin === 'anonymous' && ev('subCrossOrigin') === true);
+// Exact silence while playing = no-CORS tap: honest message, no hang.
+sandbox.__silence = new Float32Array(4 * 48000);
+videoEl.currentTime = 20;
+ev('handleSubtitlePcm(__silence)');
+check('subtitles: silent tap verdict (no-CORS message, capture stopped)',
+  ev('subState') === 'error' && ev('subCaptureConnected') === false
+  && getEl('subtitleText').textContent.includes('در دسترس نیست')
+  && subCtx.source.connections.length === 1
+  && subCtx.source.connections[0] === subCtx.destination,
+  getEl('subtitleText').textContent);
+check('subtitles: silence verdict restores crossOrigin=null',
+  videoEl.crossOrigin === null && ev('subCrossOrigin') === false);
+await ev('toggleSubtitles()');
+check('subtitles: retry after silence error restarts capture',
+  ev('subState') === 'on' && ev('subCaptureConnected') === true
+  && videoEl.crossOrigin === 'anonymous');
+await ev('toggleSubtitles()');
+check('subtitles: final toggle off', ev('subState') === 'off'
+  && videoEl.crossOrigin === null && ev('subCrossOrigin') === false);
+// Known no-CORS channel: immediate honest message, crossOrigin
+// never set (it would break native playback), no capture.
+sandbox.__nocorsCh = { id: 'fas|https://cp12.adabmedia.com/hls/live1/stream.m3u8', feed: 'fas', name: 'جم سریس (سرور ایران)', url: 'https://cp12.adabmedia.com/hls/live1/stream.m3u8', logo: '', group: '', tvgId: null };
+ev('currentChannel = __nocorsCh; currentStreamUrl = __nocorsCh.url');
+videoEl.src = sandbox.__nocorsCh.url;
+videoEl.crossOrigin = null;
+videoEl.paused = false;
+await ev('toggleSubtitles()');
+check('subtitles: no-CORS channel fails immediately, crossOrigin untouched',
+  ev('subState') === 'error' && ev('subCaptureConnected') === false
+  && videoEl.crossOrigin === null && ev('subCrossOrigin') === false
+  && getEl('subtitleText').textContent.includes('در دسترس نیست'));
+// hls.js path (Android/desktop): crossOrigin must not be touched.
+ev('currentChannel = __subch; currentStreamUrl = __subch.url; hls = {};');
+videoEl.src = sandbox.__subch.url;
+videoEl.crossOrigin = null;
+videoEl.paused = false;
+await ev('toggleSubtitles()');
+check('subtitles: hls.js path leaves crossOrigin alone',
+  ev('subState') === 'on' && videoEl.crossOrigin === null
+  && ev('subCrossOrigin') === false);
+await ev('toggleSubtitles()');
+ev('hls = null');
+check('subtitles: hls.js path toggle off clean', ev('subState') === 'off'
+  && videoEl.crossOrigin === null);
+
+// --- 2026-12-12 CORS fallback chain (behavior) ---
+// No-CORS channels are visible where native HLS is capable (this
+// sandbox), play via direct video.src (no hls.js, no quality
+// fetch), hide record/subtitles, show the VLC tool, and land on
+// the [VLC][منبع دیگه][گزارش] panel when the native attempt fails.
+getEl('video').canPlayType = (t) => (String(t).includes('mpegurl') ? 'maybe' : '');
+check('cors: capability detected (native HLS)', ev('NATIVE_HLS_CAPABLE') === true);
+const gemSeries = ev('feedCache.get("fas").rows.find(r => r.name.includes("جم سریس"))');
+check('seed: جم سریس (cp12, no-CORS) in fas rows', !!gemSeries);
+sandbox.__gem = gemSeries;
+check('cors: جم سریس visible with native-HLS capability',
+  ev('visibleRows(feedCache.get("fas").rows).some(r => r.url === __gem.url)'));
+check('cors: جم سریس is a known no-CORS url', ev('isNoCorsUrl(__gem.url)') === true);
+FakeHls.instances = [];
+videoEl.readyState = 4; // buffered: watchdog must not fail it
+ev('play(__gem)');
+check('cors: native attempt sets video.src, no hls.js instance',
+  videoEl.src === gemSeries.url && FakeHls.instances.length === 0,
+  'src=' + videoEl.src + ' hls=' + FakeHls.instances.length);
+check('cors: VLC tool shown, record/subtitles/quality hidden',
+  getEl('vlcBtn').hidden === false && getEl('recBtn').hidden === true
+  && getEl('subtitleBtn').hidden === true && getEl('qualityBtn').hidden === true);
+await new Promise((r) => setTimeout(r, 150));
+check('cors: buffered native attempt does not fail', getEl('failActions').hidden === true);
+// Watchdog failure: shrink the window, no buffered data -> panel.
+ev('NATIVE_ATTEMPT_TIMEOUT_MS = 30');
+videoEl.readyState = 0;
+ev('play(__gem)');
+await new Promise((r) => setTimeout(r, 250));
+check('cors: watchdog failure shows [VLC][alt][report] panel',
+  getEl('failActions').hidden === false && getEl('vlcFailBtn').hidden === false
+  && getEl('altBtn').hidden === false && getEl('reportFailBtn').hidden === false,
+  'failActions.hidden=' + getEl('failActions').hidden);
+check('cors: failure status mentions VLC', String(statusEl.textContent).includes('VLC'),
+  JSON.stringify(statusEl.textContent));
+// Proxy wiring ships disabled: no button in the panel, playViaProxy
+// is a no-op, zero behavior change until PROXY_BASE is set.
+check('proxy: disabled by default (PROXY_BASE empty, button hidden)',
+  ev('PROXY_BASE') === '' && getEl('proxyFailBtn').hidden === true);
+ev('playViaProxy()');
+check('proxy: playViaProxy inert while disabled', ev('proxyMode') === false);
+ev('NATIVE_ATTEMPT_TIMEOUT_MS = 8000');
+// VLC deep-link formats per platform (pure function).
+check('vlc: android intent url',
+  ev('vlcUrlFor("https://cp12.adabmedia.com/hls/live1/stream.m3u8", "android")')
+    .startsWith('intent://cp12.adabmedia.com/hls/live1/stream.m3u8#Intent;scheme=https;package=org.videolan.vlc;type=video/*;'));
+check('vlc: ios x-callback url',
+  ev('vlcUrlFor("https://cp12.adabmedia.com/hls/live1/stream.m3u8", "ios")')
+    === 'vlc-x-callback://x-callback-url/stream?url=https%3A%2F%2Fcp12.adabmedia.com%2Fhls%2Flive1%2Fstream.m3u8');
+check('vlc: desktop vlc:// url',
+  ev('vlcUrlFor("https://cp12.adabmedia.com/hls/live1/stream.m3u8", "other")')
+    === 'vlc://https://cp12.adabmedia.com/hls/live1/stream.m3u8');
+// Dormant iframe embed: renders iframe, hides video + data tools;
+// switching back to a stream channel tears it down and restores.
+sandbox.__embedCh = { id: 'fas|https://example.com/x.m3u8', feed: 'fas', name: 'Embed TV', url: 'https://example.com/x.m3u8', logo: '', group: '', tvgId: null, embed: 'https://example.com/player' };
+ev('play(__embedCh)');
+check('embed: iframe shown with embed url, video hidden',
+  getEl('embedFrame').hidden === false && getEl('embedFrame').src === 'https://example.com/player'
+  && videoEl.hidden === true);
+check('embed: vlc/record/subtitles hidden',
+  getEl('vlcBtn').hidden === true && getEl('recBtn').hidden === true
+  && getEl('subtitleBtn').hidden === true);
+ev('play(__qch)');
+check('embed: stream channel tears iframe down, tools restored',
+  getEl('embedFrame').hidden === true && videoEl.hidden === false
+  && getEl('recBtn').hidden === false && getEl('subtitleBtn').hidden === false
+  && getEl('vlcBtn').hidden === true);
+
+// --- 2026-12-12 sticky playback-error regression (Reza's iPhone) ---
+// One dead channel used to poison every later selection: the error
+// queued by the failed/reset load dispatched after the NEXT channel
+// installed its onerror handler, so even working channels showed
+// the same failure panel until the native big-play button was
+// tapped. Simulate that exact event order on the iOS native path.
+{
+  const fireVideo = (type) => {
+    [...(videoEl._listeners[type] || [])].forEach((fn) => fn({ type }));
+    const prop = videoEl['on' + type];
+    if (typeof prop === 'function') prop({ type });
+  };
+  const mkCh = (name, slug) => ({
+    id: 'fas|https://example.com/' + slug + '.m3u8', feed: 'fas', name,
+    url: 'https://example.com/' + slug + '.m3u8', logo: '', group: '', tvgId: null,
+  });
+  sandbox.fetch = async (url, opts) => {
+    if (String(url).toLowerCase().includes('.m3u8')) {
+      return { ok: true, text: async () => MASTER_1 };
+    }
+    return realFetch(url, opts);
+  };
+  sandbox.navigator.userAgent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+  videoEl.canPlayType = (t) => (String(t).includes('mpegurl') ? 'maybe' : '');
+  videoEl.play = () => Promise.resolve();
+
+  // Channel A genuinely fails after its own loadstart.
+  sandbox.__failA = mkCh('کانال خراب الف', 'fail-a');
+  ev('play(__failA)');
+  videoEl.currentSrc = sandbox.__failA.url;
+  videoEl.error = null;
+  videoEl.networkState = 2;
+  fireVideo('loadstart');
+  videoEl.error = { code: 4 };
+  videoEl.networkState = 3;
+  fireVideo('error');
+  check('sticky-error: channel A failure shows the panel',
+    getEl('failActions').hidden === false && String(statusEl.textContent).includes('پخش نشد'),
+    JSON.stringify(statusEl.textContent));
+
+  // Working channel B: a stale error from A/reset dispatching
+  // before B's loadstart must be ignored — no big-play tap needed.
+  sandbox.__workB = mkCh('کانال سالم ب', 'work-b');
+  ev('play(__workB)');
+  check('sticky-error: selecting B clears the failure panel',
+    getEl('failActions').hidden === true && getEl('idleOverlay').hidden === true);
+  videoEl.currentSrc = sandbox.__workB.url;
+  videoEl.error = null;
+  videoEl.networkState = 2;
+  fireVideo('error'); // stale, queued by A's failed/reset load
+  check('sticky-error: stale error does not fail working channel B',
+    getEl('failActions').hidden === true && !String(statusEl.textContent).includes('پخش نشد'),
+    JSON.stringify(statusEl.textContent));
+  fireVideo('loadstart');
+  videoEl.paused = false;
+  videoEl.readyState = 4;
+  fireVideo('playing');
+  check('sticky-error: B plays immediately after A failed',
+    getEl('failActions').hidden === true
+    && String(statusEl.textContent).includes('کانال سالم ب'),
+    JSON.stringify(statusEl.textContent));
+
+  // Failing channel C still fails on its own merits, once.
+  sandbox.__failC = mkCh('کانال خراب ج', 'fail-c');
+  ev('play(__failC)');
+  videoEl.currentSrc = sandbox.__failC.url;
+  videoEl.error = null;
+  videoEl.networkState = 2;
+  fireVideo('error'); // stale again: ignored
+  check('sticky-error: stale error ignored before C loadstart',
+    getEl('failActions').hidden === true);
+  fireVideo('loadstart');
+  videoEl.error = { code: 4 };
+  videoEl.networkState = 3;
+  fireVideo('error');
+  const failStatusC = String(statusEl.textContent);
+  fireVideo('error'); // duplicate from the same dead stream
+  check('sticky-error: C shows its own failure once',
+    getEl('failActions').hidden === false && failStatusC.includes('پخش نشد')
+    && String(statusEl.textContent) === failStatusC,
+    JSON.stringify(statusEl.textContent));
+
+  // A play() promise from the previous channel rejecting AFTER the
+  // next channel was selected (AbortError from the reset) must not
+  // fail the new channel either.
+  let rejectPrev = null;
+  videoEl.play = () => new Promise((_, rej) => { rejectPrev = rej; });
+  sandbox.__prevD = mkCh('کانال قبلی د', 'prev-d');
+  ev('play(__prevD)');
+  videoEl.play = () => Promise.resolve();
+  sandbox.__workE = mkCh('کانال سالم ه', 'work-e');
+  ev('play(__workE)');
+  videoEl.currentSrc = sandbox.__workE.url;
+  videoEl.error = null;
+  videoEl.networkState = 2;
+  rejectPrev(new Error('AbortError: interrupted by a new load request'));
+  await new Promise((r) => setTimeout(r, 50));
+  check('sticky-error: stale play() rejection does not fail new channel',
+    getEl('failActions').hidden === true && !String(statusEl.textContent).includes('پخش نشد'),
+    JSON.stringify(statusEl.textContent));
+  fireVideo('loadstart');
+  videoEl.paused = false;
+  videoEl.readyState = 4;
+  fireVideo('playing');
+  check('sticky-error: new channel plays after stale rejection',
+    String(statusEl.textContent).includes('کانال سالم ه'),
+    JSON.stringify(statusEl.textContent));
+
+  sandbox.fetch = realFetch;
+  sandbox.navigator.userAgent = 'Mozilla/5.0 (X11; Linux x86_64)';
+  videoEl.error = null;
+  videoEl.networkState = 0;
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -7,8 +7,9 @@
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#0d0d0f">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="icon" href="icon-192.png">
-  <!-- TV build (2026-12-03): the smart-TV version of ماهواره آنلاین.
+  <link rel="icon" href="../icon-192.png">
+  <link rel="apple-touch-icon" href="../icon-192.png">
+  <!-- TV build (2026-12-03): the smart-TV version of Mahvareh Online.
        Fully static, no backend, no Telegram. Same data as the phone
        app: data.js (FEEDS + parseM3u + filters) is shared, and the
        playlists are fetched directly in the browser (iptv-org,
@@ -20,9 +21,6 @@
        scripts/build.mjs, which rewrites the ../ paths to ./ there. -->
   <script src="../hls.min.js"></script>
   <script src="../data.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -59,7 +57,14 @@
 
   <div class="player-overlay" id="playerOverlay" hidden>
     <div class="video-wrap" id="videoWrap">
-      <video id="video" controls playsinline preload="none"></video>
+      <!-- No native controls: the player bar below is the TV UI. -->
+      <video id="video" playsinline preload="none"></video>
+      <!-- Dormant iframe-embed mechanism (same as the phone app):
+           only used if a channel row ever carries an embed URL.
+           No current channel does, so this stays hidden. -->
+      <iframe id="embedFrame" class="embed-frame" title="player" hidden
+        allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen
+        referrerpolicy="no-referrer"></iframe>
       <div class="audio-overlay" id="audioOverlay" hidden>
         <img class="audio-logo" id="audioLogo" alt="" hidden>
         <span class="audio-name" id="audioName"></span>

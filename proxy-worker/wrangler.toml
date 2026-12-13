@@ -1,0 +1,23 @@
+name = "mahvareh-proxy"
+main = "worker.js"
+compatibility_date = "2026-11-30"
+workers_dev = true
+
+# CORS proxy for no-CORS channels — SEPARATE Worker from
+# worker-proxy/ (mahvareh-online: stats/fonts/app) so stream traffic
+# can never eat the stats/app quota, and vice versa.
+#
+# Free plan: 100,000 requests/day. A proxied viewer costs ~1,800
+# requests/hour (playlist refresh + segments), so this Worker holds
+# ~55 viewing-hours/day across all users. The app therefore offers
+# the proxy ONLY as a manual last-resort button («پخش با پروکسی» in
+# the failure panel), never automatically.
+#
+# Required secret (never in a file):
+#   wrangler secret put PROXY_SECRET
+# Generate one with: openssl rand -hex 32
+# Without it, playlist rewriting mints no tokens and segment hosts
+# outside the allowlist are rejected — most channels would break
+# mid-stream. Deploy WITH the secret. See README.md.
+#
+# No KV, no D1, no bindings. Route: GET /p?u=<encoded upstream URL>.

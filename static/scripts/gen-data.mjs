@@ -101,7 +101,8 @@ const PERSIANA_DEAD = new Set(${persianaDead});
 // Streams that can never play (DASH, dead onetv host, dead dupes).
 const DEAD_URLS = new Set(${deadUrls});
 
-// Hosts whose streams send no CORS header (iPhone native HLS only).
+// Hosts whose streams send no CORS header (hls.js can never read
+// them; native HLS playback or an external player like VLC only).
 const NO_CORS_HOSTS = ${noCors};
 
 // Feed cache TTL (same as the server's REFRESH_AFTER_S).
@@ -124,8 +125,11 @@ function isNoCorsUrl(url) {
   });
 }
 
-// Parse an m3u playlist into { tvgId, name, logo, group, url } rows.
-// (Ported verbatim from tgcloud/lib/catalog.js.)
+// Parse an m3u playlist into { tvgId, name, logo, group, url, embed }
+// rows. (Ported from tgcloud/lib/catalog.js; the optional embed-url
+// attribute is the dormant iframe-embed mechanism — a channel whose
+// official player page can be iframed instead of playing the stream
+// directly. No current channel carries one.)
 function parseAttr(line, name) {
   const m = line.match(new RegExp(name + '="([^"]*)"'));
   return m ? m[1] : null;
@@ -151,7 +155,7 @@ function parseM3u(text) {
     }
     if (!url) continue;
     const cleanName = name
-      .replace(/\\s+(tvg-id|tvg-name|tvg-logo|tvg-chno|group-title|catchup|catchup-source)="[^"]*"/g, '')
+      .replace(/\\s+(tvg-id|tvg-name|tvg-logo|tvg-chno|group-title|catchup|catchup-source|embed-url)="[^"]*"/g, '')
       .trim();
     out.push({
       tvgId: parseAttr(line, 'tvg-id'),
@@ -159,9 +163,69 @@ function parseM3u(text) {
       logo: parseAttr(line, 'tvg-logo'),
       group: parseAttr(line, 'group-title'),
       url,
+      embed: parseAttr(line, 'embed-url'),
     });
   }
   return out;
+}
+
+// --- Quality badges ---
+// Two sources, probed wins (it is the stream's real max rendition):
+// 1. quality.json — {url: height} probed server-side for the fas
+//    feed (master-playlist RESOLUTION), loaded by app.js at startup
+//    and merged here via setQualityMap().
+// 2. The channel name itself — iptv-org names often carry the
+//    quality, e.g. "Iran International (1080p)" or a trailing HD.
+//    The marker is stripped from the displayed name (the badge
+//    shows it instead). Unknown quality -> no badge, never a guess.
+let QUALITY_MAP = {};
+function setQualityMap(map) {
+  QUALITY_MAP = (map && typeof map === 'object' && !Array.isArray(map)) ? map : {};
+}
+function parseNameQuality(name) {
+  const raw = String(name || '').trim();
+  let height = null;
+  let cleaned = raw;
+  let m = raw.match(/\\((2160|1440|1080|720|576|480|360|240)p\\)/i);
+  if (m) {
+    height = parseInt(m[1], 10);
+    cleaned = raw.replace(m[0], ' ');
+  } else if ((m = raw.match(/\\((4K|FHD|HD|SD)\\)/i))) {
+    height = { '4K': 2160, FHD: 1080, HD: 720, SD: 360 }[m[1].toUpperCase()];
+    cleaned = raw.replace(m[0], ' ');
+  } else if ((m = raw.match(/\\s(4K|FHD|HD|SD)$/i))) {
+    height = { '4K': 2160, FHD: 1080, HD: 720, SD: 360 }[m[1].toUpperCase()];
+    cleaned = raw.slice(0, raw.length - m[0].length);
+  }
+  cleaned = cleaned.replace(/\\s{2,}/g, ' ').replace(/[\\s\\-–—]+$/, '').trim();
+  if (!cleaned) return { name: raw, height: null };
+  return { name: cleaned, height };
+}
+function qualityBadgeLabel(height) {
+  const h = Number(height) || 0;
+  if (h >= 2160) return '4K';
+  if (h >= 1300) return '1440p';
+  if (h >= 900) return '1080p';
+  if (h >= 650) return '720p';
+  if (h >= 520) return '576p';
+  if (h >= 400) return '480p';
+  if (h > 0) return 'SD';
+  return null;
+}
+// Badge info for a channel row/snapshot, or null when unknown.
+// Radio never gets a badge. Probed height beats the name marker.
+function channelQuality(c) {
+  if (!c || c.feed === 'radio') return null;
+  const probed = Number(QUALITY_MAP[c.url]) || 0;
+  if (probed > 0) return { height: probed, label: qualityBadgeLabel(probed), source: 'probed' };
+  const h = Number(c.qualityHeight) || parseNameQuality(c.name).height || 0;
+  if (h > 0) return { height: h, label: qualityBadgeLabel(h), source: 'name' };
+  return null;
+}
+// Display name with any quality marker stripped (old favorites /
+// history snapshots may still carry "(1080p)" in the stored name).
+function displayChannelName(c) {
+  return parseNameQuality(c && c.name).name;
 }
 
 // Per-source filters, same as the server's refreshFeed():
@@ -179,7 +243,8 @@ function filterSourceRows(rows, sourceKey, feedKey) {
     if (sourceKey === 'persiana' && (r.name.startsWith('رادیو') || PERSIANA_DEAD.has(r.url))) continue;
     const url = r.url;
     const tier = url.toLowerCase().startsWith('https://') ? 'https' : 'http';
-    out.push({ id: feedKey + '|' + url, feed: feedKey, tvgId: r.tvgId || null, name: r.name, logo: r.logo || '', group: r.group || '', url, tier });
+    const q = parseNameQuality(r.name);
+    out.push({ id: feedKey + '|' + url, feed: feedKey, tvgId: r.tvgId || null, name: q.name, logo: r.logo || '', group: r.group || '', url, tier, qualityHeight: q.height, embed: r.embed || null });
   }
   return out;
 }
@@ -206,7 +271,8 @@ function buildFeedRows(feedKey, sourceTexts) {
     for (const r of EXTRA_FAS) {
       if (seen.has(r.url)) continue;
       seen.add(r.url);
-      rows.push({ id: 'fas|' + r.url, feed: 'fas', tvgId: null, name: r.name, logo: r.logo || '', group: r.group || '', url: r.url, tier: 'https' });
+      const q = parseNameQuality(r.name);
+      rows.push({ id: 'fas|' + r.url, feed: 'fas', tvgId: null, name: q.name, logo: r.logo || '', group: r.group || '', url: r.url, tier: 'https', qualityHeight: q.height, embed: r.embed || null });
     }
   }
   rows.sort((a, b) => a.name.localeCompare(b.name, 'fa'));

@@ -1,4 +1,4 @@
-// ماهواره آنلاین — TV version (smart TVs, D-pad / remote only).
+// Mahvareh Online — TV version (smart TVs, D-pad / remote only).
 // Fully static, no backend, no Telegram. Same data as the phone app:
 // data.js (FEEDS + parseM3u + buildFeedRows + filters) is shared, and
 // the playlists are fetched directly in the browser (iptv-org,
@@ -81,7 +81,7 @@ const I18N = {
     searchClear: 'پاک کردن جستجو',
   },
   en: {
-    brandTitle: 'Watch Satellite TV',
+    brandTitle: 'Mahvareh Online',
     brandSub: 'Live satellite TV channels, no dish',
     statusPick: 'Pick a channel',
     favChip: '⭐ Favorites',
@@ -113,7 +113,7 @@ const I18N = {
     searchClear: 'Clear search',
   },
   zh: {
-    brandTitle: '卫星直播',
+    brandTitle: '卫星在线',
     brandSub: '卫星电视频道直播，无需卫星锅',
     statusPick: '选择一个频道',
     favChip: '⭐ 收藏',
@@ -145,7 +145,7 @@ const I18N = {
     searchClear: '清除搜索',
   },
   ar: {
-    brandTitle: 'البث الفضائي المباشر',
+    brandTitle: 'البث الفضائي عبر الإنترنت',
     brandSub: 'قنوات فضائية مباشرة، بدون طبق',
     statusPick: 'اختر قناة',
     favChip: '⭐ المفضلة',
@@ -177,7 +177,7 @@ const I18N = {
     searchClear: 'مسح البحث',
   },
   ru: {
-    brandTitle: 'Спутниковое ТВ',
+    brandTitle: 'Спутник онлайн',
     brandSub: 'Спутниковые каналы в прямом эфире, без антенны',
     statusPick: 'Выберите канал',
     favChip: '⭐ Избранное',
@@ -269,18 +269,34 @@ const npEpgEl = document.getElementById('npEpg');
 const audioOverlay = document.getElementById('audioOverlay');
 const audioLogo = document.getElementById('audioLogo');
 const audioName = document.getElementById('audioName');
+const embedFrame = document.getElementById('embedFrame');
 
 // Native HLS support decides the no-CORS filter: TV browsers that
 // play HLS natively (like iOS) can play no-CORS hosts; the rest go
-// through hls.js and cannot. Unlike the phone app (which keys this
-// off the Android platform), the TV app keys it off the capability
-// itself — TV browsers vary too much to guess from the UA.
+// through hls.js and cannot. Keyed off the capability itself, not
+// the UA — TV browsers vary too much to guess (the phone app uses
+// the same capability rule since 2026-12-12).
 let NATIVE_HLS = false;
 try { NATIVE_HLS = !!video.canPlayType && video.canPlayType('application/vnd.apple.mpegurl') !== ''; } catch (e) { NATIVE_HLS = false; }
 
 // --- State ---
 let hls = null;
 let playSeq = 0;
+// Per-load generation token (same sticky-error fix as the phone
+// app): an error queued by the previous channel/reset can dispatch
+// after the next channel installed its handlers; handlers and
+// play() rejections only act while their load token is active.
+let loadSeq = 0;
+let activeLoad = null;
+function invalidateActiveLoad() {
+  if (activeLoad && activeLoad.onLoadStart && video.removeEventListener) {
+    video.removeEventListener('loadstart', activeLoad.onLoadStart);
+  }
+  loadSeq++;
+  activeLoad = null;
+  video.onerror = null;
+  video.onplaying = null;
+}
 let currentFeed = 'fas';
 let channels = [];
 const PAGE_SIZE = 60;
@@ -291,12 +307,21 @@ let triedUrls = new Set();
 let favorites = new Map();
 let currentChannel = null;
 let lastGridIndex = 0;
+let returnScrollY = 0; // page scroll when the player was opened
 let playerOpen = false;
 // Search state: when a query is active the grid shows search results
 // across ALL feeds (searchAllClient); clearing restores the feed.
 let searchQuery = '';
 let searchTimer = null;
 let searchSeq = 0;
+// Grid phases ('loading' | 'ready' | 'error'), tracked separately
+// for the feed and for search so renderGrid can tell "still
+// fetching" (skeleton tiles) apart from "loaded but empty"
+// («چیزی پیدا نشد») and from a load error (status line only).
+// feedPhase starts 'loading': the first render happens before
+// loadFeed() runs, and it must show the loader, not the empty text.
+let feedPhase = 'loading';
+let searchPhase = 'ready';
 
 // --- Focus model (D-pad) ---
 // One focus ring, always visible, never lost. Zones: 'lang' (the
@@ -328,7 +353,8 @@ function playerBtns() {
   out.push(backBtn);
   if (sleepBtn) out.push(sleepBtn);
   // The floating top-corner exit button is last in the zone: from
-  // the Back button, one more Right reaches it.
+  // the Back button, moving visually toward it (Left in RTL, Right
+  // in LTR) past Sleep reaches it.
   out.push(exitBtn);
   return out;
 }
@@ -371,22 +397,31 @@ function setFocus(zone, index) {
   renderFocus();
 }
 
+// Horizontal D-pad movement is VISUAL: ArrowLeft must move the ring
+// to the element physically on the left. In RTL the DOM order runs
+// right-to-left (index 0 is rightmost), so visually-left is index+1;
+// in LTR it is index-1. (Reza's TV, 2026-12-13: left went right.)
+function horizDelta(dir) {
+  const rtl = RTL_LANGS.has(lang);
+  if (dir === 'left') return rtl ? 1 : -1;
+  if (dir === 'right') return rtl ? -1 : 1;
+  return 0;
+}
+
 function moveFocus(dir) {
   if (focusZone === 'lang') {
     if (dir === 'down') setFocus('chips', 0);
     return;
   }
   if (focusZone === 'chips') {
-    if (dir === 'left') setFocus('chips', Math.max(0, focusIndex - 1));
-    else if (dir === 'right') setFocus('chips', Math.min(chipEls.length - 1, focusIndex + 1));
+    if (dir === 'left' || dir === 'right') setFocus('chips', Math.max(0, Math.min(chipEls.length - 1, focusIndex + horizDelta(dir))));
     else if (dir === 'up') setFocus('lang', 0);
     else if (dir === 'down') setFocus('search', 0);
     return;
   }
   if (focusZone === 'search') {
     const els = searchEls();
-    if (dir === 'left') setFocus('search', Math.max(0, focusIndex - 1));
-    else if (dir === 'right') setFocus('search', Math.min(els.length - 1, focusIndex + 1));
+    if (dir === 'left' || dir === 'right') setFocus('search', Math.max(0, Math.min(els.length - 1, focusIndex + horizDelta(dir))));
     else if (dir === 'up') setFocus('chips', Math.min(focusIndex, chipEls.length - 1));
     else if (dir === 'down') {
       if (tileEls.length > 0) setFocus('grid', Math.min(focusIndex, tileEls.length - 1));
@@ -395,10 +430,10 @@ function moveFocus(dir) {
   }
   if (focusZone === 'grid') {
     const last = tileEls.length - 1;
-    if (dir === 'left') setFocus('grid', Math.max(0, focusIndex - 1));
-    else if (dir === 'right') {
-      if (focusIndex === last && hasMore) loadMoreRows();
-      setFocus('grid', Math.min(tileEls.length - 1, focusIndex + 1));
+    if (dir === 'left' || dir === 'right') {
+      const d = horizDelta(dir);
+      if (d > 0 && focusIndex === last && hasMore) loadMoreRows();
+      setFocus('grid', Math.max(0, Math.min(tileEls.length - 1, focusIndex + d)));
     } else if (dir === 'up') {
       if (focusIndex < cols) setFocus('search', Math.min(focusIndex, searchEls().length - 1));
       else setFocus('grid', focusIndex - cols);
@@ -419,8 +454,7 @@ function moveFocus(dir) {
   }
   if (focusZone === 'player') {
     const btns = playerBtns();
-    if (dir === 'left') setFocus('player', Math.max(0, focusIndex - 1));
-    else if (dir === 'right') setFocus('player', Math.min(btns.length - 1, focusIndex + 1));
+    if (dir === 'left' || dir === 'right') setFocus('player', Math.max(0, Math.min(btns.length - 1, focusIndex + horizDelta(dir))));
     return;
   }
 }
@@ -510,7 +544,9 @@ function onKey(e) {
   else if (k === 'ArrowDown') { moveFocus('down'); if (e.preventDefault) e.preventDefault(); }
   else if (k === 'Enter' || k === 'NumpadEnter') { activateFocused(); if (e.preventDefault) e.preventDefault(); }
   else if (k === 'Escape' || k === 'Backspace' || k === 'BrowserBack') {
+    // One step back at a time: player -> grid, search -> feed.
     if (playerOpen) { exitPlayer(); if (e.preventDefault) e.preventDefault(); }
+    else if (searchQuery) { clearSearch(); if (e.preventDefault) e.preventDefault(); }
   }
 }
 
@@ -573,6 +609,13 @@ async function fetchFeedRows(feedKey) {
   return buildFeedRows(feedKey, texts);
 }
 
+// True when getFeedRows would answer from cache without a network
+// fetch — loadFeed uses it to skip the skeleton on cached feeds.
+function isFeedFresh(feedKey) {
+  const cached = feedCache.get(feedKey);
+  return !!cached && Date.now() - cached.fetchedAt < REFRESH_AFTER_S * 1000;
+}
+
 async function getFeedRows(feedKey, { force = false } = {}) {
   const now = Date.now();
   const cached = feedCache.get(feedKey);
@@ -611,7 +654,7 @@ function saveFavorites() {
 
 function toggleFav(c) {
   if (favorites.has(c.id)) favorites.delete(c.id);
-  else favorites.set(c.id, { id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url });
+  else favorites.set(c.id, { id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url, embed: c.embed || null });
   favBtn.textContent = favorites.has(c.id) ? '★' : '☆';
   favBtn.classList.toggle('fav', favorites.has(c.id));
   saveFavorites();
@@ -682,6 +725,28 @@ function playIcon() {
   return s;
 }
 
+// Quality badge beside the channel name (same data.js helpers as
+// the phone app: probed quality.json wins, name marker is fallback).
+function qualityBadge(c) {
+  const q = channelQuality(c);
+  if (!q) return null;
+  const b = document.createElement('span');
+  b.className = 'quality-badge' + (q.height >= 720 ? ' hd' : '');
+  b.textContent = q.label;
+  b.setAttribute('aria-label', q.label);
+  return b;
+}
+
+async function loadQualityMap() {
+  try {
+    // ../quality.json in the source tree; build rewrites to
+    // quality.json in docs/tv/ (copied there, like hidden.json).
+    const res = await fetch('../quality.json');
+    if (!res.ok) return;
+    setQualityMap(await res.json());
+  } catch (e) { /* badges fall back to name markers only */ }
+}
+
 function makeTile(c) {
   const li = document.createElement('li');
   const btn = document.createElement('button');
@@ -697,13 +762,18 @@ function makeTile(c) {
   }
   const body = document.createElement('div');
   body.className = 'tile-body';
+  const nameRow = document.createElement('div');
+  nameRow.className = 'tile-name-row';
   const name = document.createElement('div');
   name.className = 'tile-name';
-  name.textContent = c.name;
+  name.textContent = displayChannelName(c);
+  nameRow.appendChild(name);
+  const badge = qualityBadge(c);
+  if (badge) nameRow.appendChild(badge);
   const group = document.createElement('div');
   group.className = 'tile-group';
   group.textContent = c.group || '';
-  body.appendChild(name);
+  body.appendChild(nameRow);
   body.appendChild(group);
   const epg = document.createElement('div');
   epg.className = 'tile-epg';
@@ -733,14 +803,51 @@ function appendRows(rows) {
   });
 }
 
+// Skeleton placeholder tiles shown while a feed/search is loading:
+// same box and logo shape as a real .tile, so the grid does not
+// jump when the channels arrive. Plain <div>s (never in tileEls),
+// so D-pad focus is unaffected; aria-hidden, the status line
+// carries the loading text.
+function appendSkeletonTiles() {
+  for (let i = 0; i < 12; i++) {
+    const li = document.createElement('li');
+    li.setAttribute('aria-hidden', 'true');
+    const tile = document.createElement('div');
+    tile.className = 'tile skel-tile';
+    const inner = document.createElement('div');
+    inner.className = 'tile-inner';
+    const logo = document.createElement('div');
+    logo.className = 'skel skel-logo';
+    const body = document.createElement('div');
+    body.className = 'tile-body';
+    const line1 = document.createElement('div');
+    line1.className = 'skel skel-line skel-w60';
+    const line2 = document.createElement('div');
+    line2.className = 'skel skel-line skel-w35';
+    body.appendChild(line1);
+    body.appendChild(line2);
+    inner.appendChild(logo);
+    inner.appendChild(body);
+    tile.appendChild(inner);
+    li.appendChild(tile);
+    gridEl.appendChild(li);
+  }
+}
+
 function renderGrid() {
+  const phase = searchQuery.trim().length >= 2 ? searchPhase : feedPhase;
   gridEl.innerHTML = '';
   tileEls = [];
-  emptyEl.hidden = channels.length !== 0;
+  // «چیزی پیدا نشد» is only for a finished, genuinely empty grid —
+  // never while loading (skeleton instead) or after a load error
+  // (the status line already explains).
+  emptyEl.hidden = channels.length !== 0 || phase !== 'ready';
+  gridEl.setAttribute('aria-busy', phase === 'loading' ? 'true' : 'false');
   countEl.textContent = channels.length ? countText(channels.length) : '';
   renderedCount = Math.min(PAGE_SIZE, channels.length);
   hasMore = renderedCount < channels.length;
-  appendRows(channels.slice(0, renderedCount));
+  if (phase === 'loading' && channels.length === 0) appendSkeletonTiles();
+  else appendRows(channels.slice(0, renderedCount));
   fillEpgLines();
   renderFocus();
 }
@@ -757,14 +864,20 @@ function loadMoreRows() {
 function selectFeed(key) {
   if (!key) return;
   currentFeed = key;
+  // Selecting a feed ends any active search (same as the phone
+  // app's chip click), so the grid phase tracks the feed load.
+  searchQuery = '';
+  searchPhase = 'ready';
+  searchSeq++;
+  if (searchTimer) { clearTimeout(searchTimer); searchTimer = null; }
+  if (searchInput) searchInput.value = '';
+  if (searchClearBtn) searchClearBtn.hidden = true;
   renderChips();
   loadFeed();
 }
 
 async function loadFeed() {
   setStatus(S('loading'));
-  gridEl.innerHTML = '';
-  tileEls = [];
   countEl.textContent = '';
   feedTotal = 0;
   renderedCount = 0;
@@ -773,6 +886,7 @@ async function loadFeed() {
     if (currentFeed === 'recent') {
       channels = watchHistory.slice();
       feedTotal = channels.length;
+      feedPhase = 'ready';
       setStatus(channels.length ? '' : S('noChannels'));
       renderGrid();
       setFocus('grid', 0);
@@ -781,18 +895,30 @@ async function loadFeed() {
     if (currentFeed === 'fav') {
       channels = [...favorites.values()];
       feedTotal = channels.length;
+      feedPhase = 'ready';
       setStatus(channels.length ? '' : S('noFav'));
       renderGrid();
       setFocus('grid', 0);
       return;
     }
+    if (!isFeedFresh(currentFeed)) {
+      // Uncached feed: clear the old tiles and show the skeleton
+      // loader until the fetch lands. Cached feeds skip this so
+      // switching back to them never flashes placeholders.
+      feedPhase = 'loading';
+      channels = [];
+      renderGrid();
+    }
     const rows = await getFeedRows(currentFeed);
     channels = visibleRows(rows);
     feedTotal = channels.length;
+    feedPhase = 'ready';
     setStatus(channels.length ? '' : S('noChannels'));
     renderGrid();
     setFocus('grid', 0);
   } catch (e) {
+    feedPhase = 'error';
+    channels = [];
     setStatus(S('loadFail'), true);
     renderGrid();
   }
@@ -814,7 +940,7 @@ try {
 function pushHistory(c) {
   try {
     watchHistory = watchHistory.filter((x) => x.url !== c.url);
-    watchHistory.unshift({ id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url, tvgId: c.tvgId || null, ts: Date.now() });
+    watchHistory.unshift({ id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url, tvgId: c.tvgId || null, embed: c.embed || null, ts: Date.now() });
     if (watchHistory.length > HIST_CAP) watchHistory.length = HIST_CAP;
     try { localStorage.setItem(HIST_KEY, JSON.stringify(watchHistory)); } catch (e) { /* storage unavailable */ }
     renderChips();
@@ -895,7 +1021,7 @@ if (sleepBtn) sleepBtn.addEventListener('click', cycleSleep);
 function updateAudioOverlay(c) {
   if (!audioOverlay) return;
   if (c && c.feed === 'radio') {
-    if (audioName) audioName.textContent = c.name;
+    if (audioName) audioName.textContent = displayChannelName(c);
     if (audioLogo) {
       if (c.logo) { audioLogo.src = c.logo; audioLogo.hidden = false; }
       else audioLogo.hidden = true;
@@ -1098,10 +1224,49 @@ function fillEpgLines() {
 }
 
 // --- Player ---
+// Native-playback attempt watchdog for no-CORS channels (same as
+// the phone app): success is 'playing' or buffered data by the
+// deadline; failure is an error, a play() rejection, or
+// NATIVE_ATTEMPT_TIMEOUT_MS with no progress — then the fail state
+// shows «منبع دیگه» focused. No VLC on TV. `let` so tests can
+// shrink the window.
+let NATIVE_ATTEMPT_TIMEOUT_MS = 8000;
+let nativeAttempt = null; // { timer } of the in-flight attempt
+function clearNativeAttempt() {
+  if (nativeAttempt) { clearTimeout(nativeAttempt.timer); nativeAttempt = null; }
+}
+
+// Dormant iframe-embed player (same mechanism as the phone app):
+// only used if a channel row ever carries an embed URL. The iframe
+// is never focused programmatically, so the D-pad focus model is
+// untouched; note a clicked/focused iframe can swallow remote keys
+// (known limitation of a dormant path).
+function channelEmbedUrl(c) {
+  return (c && typeof c.embed === 'string' && /^https:\/\//i.test(c.embed)) ? c.embed : null;
+}
+function showEmbedPlayer(c) {
+  if (!embedFrame) return;
+  video.hidden = true;
+  embedFrame.src = channelEmbedUrl(c);
+  embedFrame.hidden = false;
+}
+function hideEmbedPlayer() {
+  if (!embedFrame || embedFrame.hidden) return;
+  embedFrame.hidden = true;
+  embedFrame.removeAttribute('src');
+  video.hidden = false;
+}
+
 // Full reset before every channel switch (same reason as the phone
 // app: a failed load leaves the <video> element in an error state
 // and every later play() rejects until the element is reset).
 function resetPlayer() {
+  clearNativeAttempt();
+  // Detach the previous load's handlers before touching the
+  // element, so an error queued by the reset cannot be delivered
+  // to the next channel as its own failure.
+  invalidateActiveLoad();
+  hideEmbedPlayer();
   try { video.pause(); } catch (e) { /* already paused */ }
   if (hls) { try { hls.destroy(); } catch (e) { /* already dead */ } hls = null; }
   video.removeAttribute('src');
@@ -1121,8 +1286,28 @@ function exitPlayer() {
   playerOverlay.hidden = true;
   altBtn.hidden = true;
   setPlayerStatus('');
+  // Return to the channel that was playing: renderGrid() in play()
+  // reset pagination to the first page, so expand rows until the
+  // tile exists again instead of clamping focus to some other tile
+  // (Reza's TV, 2026-12-13: ✕ landed elsewhere in the list).
+  while (renderedCount <= lastGridIndex && hasMore) loadMoreRows();
   lastGridIndex = Math.max(0, Math.min(lastGridIndex, tileEls.length - 1));
   setFocus('grid', lastGridIndex);
+  // Restore the exact scroll position from before the player opened
+  // (the focused tile was visible there); scrollIntoView in
+  // renderFocus already brought it on screen as a fallback.
+  try { if (typeof window !== 'undefined' && window.scrollTo) window.scrollTo(0, returnScrollY); } catch (e) { /* stub */ }
+}
+
+// Android hardware/remote Back (Capacitor shell): MainActivity asks
+// the page first; return true when a step back was taken (player ->
+// grid, search -> feed), false at the root so Android exits the app.
+if (typeof window !== 'undefined') {
+  window.__mahvarehHandleBack = function () {
+    if (playerOpen) { exitPlayer(); return true; }
+    if (searchQuery) { clearSearch(); return true; }
+    return false;
+  };
 }
 
 // --- Playback quality (variant URLs — works on every player) ---
@@ -1228,34 +1413,117 @@ async function fetchQualityLevels(masterUrl, seq) {
   if (seq === playSeq) updateQualityBtn();
 }
 
-// The fail handler of the current play() — loadStream routes its
-// errors through it, so a variant reload fails exactly like the
-// original play (same message, same «منبع دیگه» button).
+// The fail/playing handlers of the current play() — loadStream
+// routes its errors through them, so a variant reload fails (and
+// recovers) exactly like the original play (same message, same
+// «منبع دیگه» button).
 let currentFail = null;
+let currentPlaying = null;
+
+// Per-load event attribution (same as the phone app): handlers are
+// installed before the resource is assigned and only accept an
+// error once THIS load's loadstart has fired (a stale error queued
+// by the previous channel/reset dispatches first and is ignored),
+// or when the element is terminally no-source for exactly this URL.
+function normalizedMediaUrl(url) {
+  try { return new URL(url, location.href).href; } catch (e) { return String(url || ''); }
+}
+function isActiveLoad(load) {
+  return !!load && activeLoad === load && load.seq === playSeq;
+}
+function failLoad(load, msg) {
+  if (isActiveLoad(load) && currentFail) currentFail(msg);
+}
+function beginLoad(url, seq, nativeSrc) {
+  if (activeLoad && activeLoad.onLoadStart && video.removeEventListener) {
+    video.removeEventListener('loadstart', activeLoad.onLoadStart);
+  }
+  const load = {
+    id: ++loadSeq,
+    seq,
+    url: normalizedMediaUrl(url),
+    nativeSrc: !!nativeSrc,
+    armed: false,
+    onLoadStart: null,
+  };
+  activeLoad = load;
+  load.onLoadStart = () => {
+    if (video.removeEventListener) video.removeEventListener('loadstart', load.onLoadStart);
+    if (activeLoad === load) load.armed = true;
+  };
+  if (video.addEventListener) video.addEventListener('loadstart', load.onLoadStart);
+  video.onplaying = () => {
+    if (!isActiveLoad(load)) return;
+    if (!load.armed && video.readyState < 3) return;
+    load.armed = true;
+    if (currentPlaying) currentPlaying();
+  };
+  video.onerror = () => {
+    if (!isActiveLoad(load)) return;
+    if (!load.armed) {
+      const terminalForThisUrl = !!video.error && video.networkState === 3
+        && (!load.nativeSrc
+          || normalizedMediaUrl(video.currentSrc || video.src) === load.url);
+      if (!terminalForThisUrl) return;
+    }
+    failLoad(load, S('playFail'));
+  };
+  return load;
+}
 
 // Loads a stream URL into the <video> element — native HLS where
 // the TV browser supports it, hls.js elsewhere, direct otherwise.
 // Shared by play() (the master URL) and cycleQuality() (a variant
 // URL, or the master URL for Auto).
 function loadStream(url, seq) {
+  clearNativeAttempt();
   const isHls = url.toLowerCase().includes('.m3u8');
-  const failShort = () => { if (currentFail) currentFail(S('playFailShort')); };
+  const useHls = isHls && !NATIVE_HLS && window.Hls && window.Hls.isSupported();
+  // Token + handlers first, resource second (see beginLoad).
+  const load = beginLoad(url, seq, !useHls);
+  const failShort = () => failLoad(load, S('playFailShort'));
   if (isHls && NATIVE_HLS) {
     video.src = url;
     video.load();
-    video.play().catch(failShort);
-  } else if (isHls && window.Hls && window.Hls.isSupported()) {
+    if (isNoCorsUrl(url)) {
+      // No-CORS channel on the native stack: judge the attempt with
+      // a watchdog (some TV browsers hang silently instead of
+      // erroring) so the user lands on «منبع دیگه», not on a frozen
+      // «در حال پخش…» forever.
+      const attempt = { timer: null };
+      nativeAttempt = attempt;
+      const onPlaying = () => {
+        if (video.removeEventListener) video.removeEventListener('playing', onPlaying);
+        if (nativeAttempt === attempt && isActiveLoad(load)) clearNativeAttempt();
+      };
+      if (video.addEventListener) video.addEventListener('playing', onPlaying);
+      attempt.timer = setTimeout(() => {
+        if (video.removeEventListener) video.removeEventListener('playing', onPlaying);
+        if (nativeAttempt === attempt) nativeAttempt = null;
+        if (!isActiveLoad(load)) return;
+        if (video.readyState >= 3) return; // buffered = it works
+        failLoad(load, S('playFail'));
+      }, NATIVE_ATTEMPT_TIMEOUT_MS);
+      video.play().catch(() => {
+        if (!isActiveLoad(load)) return;
+        clearNativeAttempt();
+        failLoad(load, S('playFail'));
+      });
+    } else {
+      video.play().catch(failShort);
+    }
+  } else if (useHls) {
     hls = new window.Hls({ maxBufferLength: 30 });
     const inst = hls;
     hls.loadSource(url);
     hls.attachMedia(video);
     hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
-      if (seq !== playSeq) return;
+      if (!isActiveLoad(load)) return;
       video.play().catch(() => {});
     });
     hls.on(window.Hls.Events.ERROR, (_e, data) => {
-      if (data.fatal && seq === playSeq) {
-        if (currentFail) currentFail(S('playFail'));
+      if (data.fatal && isActiveLoad(load)) {
+        failLoad(load, S('playFail'));
         try { inst.destroy(); } catch (e) { /* already dead */ }
         if (hls === inst) hls = null;
       }
@@ -1283,11 +1551,20 @@ function cycleQuality() {
 function play(c, keepTried) {
   const seq = ++playSeq;
   currentChannel = c;
-  lastGridIndex = Math.max(0, channels.findIndex((x) => x.id === c.id));
+  if (!keepTried) {
+    // Fresh play from the grid: remember where to return on exit.
+    // «منبع دیگه» (keepTried) must NOT overwrite this — the alternate
+    // may not even be in the current list, and exit must land back
+    // on the tile the user originally picked.
+    const idx = channels.indexOf(c) >= 0 ? channels.indexOf(c)
+      : channels.findIndex((x) => x.url === c.url);
+    if (idx >= 0) lastGridIndex = idx;
+    try { returnScrollY = (typeof window !== 'undefined' && window.scrollY) || 0; } catch (e) { returnScrollY = 0; }
+  }
   if (keepTried) triedUrls.add(c.url);
   else triedUrls = new Set([c.url]);
   altBtn.hidden = true;
-  npNameEl.textContent = c.name;
+  npNameEl.textContent = displayChannelName(c);
   npGroupEl.textContent = c.group || '';
   favBtn.textContent = favorites.has(c.id) ? '★' : '☆';
   favBtn.classList.toggle('fav', favorites.has(c.id));
@@ -1305,8 +1582,21 @@ function play(c, keepTried) {
   resetPlayer();
   const url = c.url;
   const isHls = url.toLowerCase().includes('.m3u8');
+  // Dormant iframe embed: the network's official player page owns
+  // playback; no stream is loaded into the video element.
+  if (channelEmbedUrl(c)) {
+    currentFail = null;
+    currentPlaying = null;
+    if (audioOverlay) audioOverlay.hidden = true;
+    showEmbedPlayer(c);
+    setPlayerStatus(S('nowPlaying') + c.name);
+    return;
+  }
+  let failed = false;
   const fail = (msg) => {
-    if (seq !== playSeq) return;
+    if (seq !== playSeq || failed) return;
+    failed = true;
+    clearNativeAttempt();
     setPlayerStatus(msg, true);
     // On failure only: show «منبع دیگه» and focus it, so OK tries
     // another source for the same channel.
@@ -1314,18 +1604,21 @@ function play(c, keepTried) {
     setFocus('player', 0);
   };
   currentFail = fail;
-  loadStream(url, seq);
-  // Learn the stream's quality variants in the background (the
-  // button appears once the master playlist answers, if it has 2+
-  // variants). Non-HLS URLs have no master playlist to parse.
-  if (isHls) fetchQualityLevels(url, seq);
-  video.onplaying = () => {
+  currentPlaying = () => {
     if (seq !== playSeq) return;
+    failed = false;
     altBtn.hidden = true;
     setPlayerStatus(S('nowPlaying') + c.name);
     setFocus('player', playerBtns().indexOf(backBtn));
   };
-  video.onerror = () => fail(S('playFail'));
+  // Handlers are installed inside loadStream (beginLoad), before
+  // the resource is assigned.
+  loadStream(url, seq);
+  // Learn the stream's quality variants in the background (the
+  // button appears once the master playlist answers, if it has 2+
+  // variants). Non-HLS URLs have no master playlist to parse, and a
+  // no-CORS master playlist can never be fetched — skip both.
+  if (isHls && !isNoCorsUrl(url)) fetchQualityLevels(url, seq);
 }
 
 // Client-side search across ALL feeds (same as the phone app).
@@ -1389,14 +1682,20 @@ async function runSearch(q) {
   searchQuery = query;
   if (searchClearBtn) searchClearBtn.hidden = query.length === 0;
   if (query.length < 2) {
+    searchPhase = 'ready';
     if (searchQuery === '') loadFeed();
     return;
   }
   setStatus(S('searching'));
+  searchPhase = 'loading';
+  // Only re-render when the grid is empty (skeleton replaces the
+  // empty text); with tiles on screen they stay until results land.
+  if (channels.length === 0) renderGrid();
   const results = await searchAllClient(query);
   if (seq !== searchSeq) return; // a newer search superseded this one
   channels = results;
   feedTotal = results.length;
+  searchPhase = 'ready';
   setStatus(results.length ? '' : S('noChannels'));
   renderGrid();
   setFocus('grid', 0);
@@ -1404,6 +1703,7 @@ async function runSearch(q) {
 
 function clearSearch() {
   searchQuery = '';
+  searchPhase = 'ready';
   searchSeq++;
   if (searchTimer) { clearTimeout(searchTimer); searchTimer = null; }
   if (searchInput) searchInput.value = '';
@@ -1478,7 +1778,7 @@ function detectLang() {
   applyLang(detectLang());
   sendEvent('app_open');
   if (searchClearBtn) searchClearBtn.hidden = true;
-  await loadHidden();
+  await Promise.all([loadHidden(), loadQualityMap()]);
   loadFavorites();
   renderChips();
   await loadFeed();

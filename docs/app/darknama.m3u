@@ -1,0 +1,99 @@
+#EXTM3U
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219655.png" group-title="اخبار" ,آمریکا هم‌اکنون
+https://ca.onetvapi.win:8443/nowushls.wns.live/hls/stream.m3u8?token=onetv202
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219483.png" group-title="اخبار" ,افغانستان اینترنشنال
+https://hls.afintl.com/hls/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219578.png" group-title="اخبار" ,ایران اینترنشنال
+https://d234zyvf3b6a4t.cloudfront.net/out/v1/abe3211a88b84dafa7a48b8fb2678895/index.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219513.png" group-title="اخبار" ,سی ان ان
+https://turnerlive.warnermediacdn.com/hls/live/586495/cnngo/cnn_slate/VIDEO_0_3564000.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219510.png" group-title="اخبار" ,سی‌بی‌اس‌ان بوستون
+https://dai.google.com/linear/hls/event/dHA193vxQ_WqZNVoC-W5MA/master.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219774.jpg" group-title="اخبار" ,ضد تی‌وی
+https://zedhls.wns.live/hls/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219533.png" group-title="اخبار" ,فاکس نیوز
+https://247preview.foxnews.com/hls/live/2020027/fncv3preview/primary.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219473.png" group-title="اخبار" ,وی او ای فارسی
+https://voa-ingest.akamaized.net/hls/live/2033876/tvmc07/master.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219481.png" group-title="افغانستان" ,طلوع تی‌وی
+https://tgn.bozztv.com/eshgtv-dvrfl05/gin-tolohd/tracks-v1a1/mono.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219734.png" group-title="سرگرمی" ,تین تی‌وی
+https://bozztv.com/1gbw5/tintv/tintv/playlist.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219574.jpg" group-title="سرگرمی" ,جهان نما تی‌وی
+https://stream01.gaplication.com/hls/jahannamatvlive/index.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219515.png" group-title="سرگرمی" ,دیدنی ها
+https://932y493eljv8-hls-live.5centscdn.com/didiptv3/aniha3.stream/playlist.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219471.jpg" group-title="سرگرمی" ,شبکه یورتایم
+https://live.yourtime.tv/hls/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219534.jpg" group-title="سرگرمی" ,فان پلاس
+https://cp12.adabmedia.com/hls/funplus/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219529.png" group-title="سرگرمی" ,فشن تی‌وی
+https://b01c02nl.mediatriple.net/videoonlylive/mtkgeuihrlfwlive/u_stream_5c9e2ee6997cb_1/playlist.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219545.png" group-title="شبکه های جم" ,جم اینترتیمنت
+https://cp12.adabmedia.com/hls/gment/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219539.png" group-title="شبکه های جم" ,جم بالیوود
+https://cp12.adabmedia.com/hls/live2/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219548.png" group-title="شبکه های جم" ,جم فود
+https://cp12.adabmedia.com/hls/gmfood/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219491.png" group-title="فیلم و سریال" ,آراکس تی‌وی
+https://ca.onetvapi.win:8443/araxhls.wns.live/hls/stream.m3u8?token=onetv202
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219485.png" group-title="فیلم و سریال" ,افرا فیلم
+https://piraxy.tamashaland.com/cors?url=https://afrafhls.wns.live/hls/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219531.png" group-title="فیلم و سریال" ,فیلم۱
+https://amc-scaresbyshudder-1-us.plex.wurl.tv/playlist.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219652.png" group-title="فیلم و سریال" ,نت تی‌وی
+https://ca.onetvapi.win:8443/nethls.wns.live/hls/stream.m3u8?token=onetv202
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219507.png" group-title="فیلم و سریال" ,کافه فیلم
+https://piraxy.tamashaland.com/cors?url=https://cafefhls.wns.live/hls/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219448.jpg" group-title="فیلم و سریال" ,گلد استار
+https://piraxy.tamashaland.com/cors?url=https://moviethls.wns.live/hls/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219573.png" group-title="مذهبی" ,شبکه امام حسین(ع) 1
+https://fa.imamhusseintv.com/live/ih1.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219636.gif" group-title="مذهبی" ,شبکه مکه
+https://media2.streambrothers.com:1936/8122/8122/playlist.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219678.png" group-title="مذهبی" ,کربلا 1
+https://cdna.telewebion.ir/irinn2/episode/0xd9fb898/playlist.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219738.png" group-title="مستند" ,تراول اکس‌پی
+https://travelxp-travelxp-1-eu.rakuten.wurl.tv/playlist.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219520.png" group-title="مستند" ,درون تی‌وی
+https://c5c391eb5d6c43019e76edc4ea5c726b.mediatailor.us-east-1.amazonaws.com/v1/master/f4e8c53a8367a5b58e20ce054ea3ce25a3e904d3/LocalNow_DroneTV/playlist.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219632.png" group-title="مستند" ,لاو نیچر
+https://d2wh06mmk97552.cloudfront.net/playlist/bamusaAAA-bamus-lovenature-lg/playlist.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219497.png" group-title="موزیک" ,ایاز تی‌وی
+https://janya-ayaztv.vgcdn.net/ptnr-WebApp/title-Ayaz_TV/v1/vglive-sk-934820/main.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219680.jpg" group-title="موزیک" ,روتانا موزیک
+https://cdn1.iptvcdn.tv/mcnc/ROTANA_MUSIC/playlist.m3u8?&token=demo
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219648.png" group-title="موزیک" ,موزیک ویدیو 24
+https://cp12.adabmedia.com/hls/MusicVideo24/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219568.png" group-title="موزیک" ,های ویژن تی‌وی
+https://streamer1.connectto.com/HIGHVISION_WEB_1205/tracks-v1a1/mono.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219459.png" group-title="ورزشی" ,Red bull TV
+https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219501.png" group-title="ورزشی" ,بحرین اسپورت ۲
+https://5c7b683162943.streamlock.net/live/ngrp:bahrainsportstwo_all/playlist.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219767.jpg" group-title="ورزشی" ,ترکمن اسپرت
+https://alpha.tv.online.tm/hls/ch004.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219505.png" group-title="کودک و نوجوان" ,باب اسفنجی
+https://service-stitcher.clusters.pluto.tv/v1/stitch/embed/hls/channel/5ffc8c345822750007e167de/master.m3u8?deviceId=channel&deviceModel=web&deviceVersion=1.0&appVersion=1.0&deviceType=rokuChannel&deviceMake=rokuChannel&deviceDNT=1&advertisingId=channel&embedPartner=rokuChannel&appName=rokuchannel&is_lat=1&bmodel=bm1&content=channel&platform=web&tags=ROKU_CONTENT_TAGS&coppa=false&content_type=livefeed&rdid=channel&content_rating=ROKU_ADS_CONTENT_RATING
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219500.png" group-title="کودک و نوجوان" ,بی‌بی شارک
+https://newidco-babysharktv-1-us.roku.wurl.tv/playlist.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219741.png" group-title="کودک و نوجوان" ,تی ار تی کودک
+https://tv-trtcocuk.medya.trt.com.tr/master.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219518.png" group-title="کودک و نوجوان" ,دورا
+https://service-stitcher.clusters.pluto.tv/v1/stitch/embed/hls/channel/5f8ecb9524419b0007365a1c/master.m3u8?deviceId=channel&deviceModel=web&deviceVersion=1.0&appVersion=1.0&deviceType=rokuChannel&deviceMake=rokuChannel&deviceDNT=1&advertisingId=channel&embedPartner=rokuChannel&appName=rokuchannel&is_lat=1&bmodel=bm1&content=channel&platform=web&tags=ROKU_CONTENT_TAGS&coppa=false&content_type=livefeed&rdid=channel&content_rating=ROKU_ADS_CONTENT_RATING
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219776.png" group-title="کودک و نوجوان" ,زوو موو
+https://zoomoo-samsungau.amagi.tv/playlist.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782442068259.jpg" group-title="کودک و نوجوان" ,شبکه گولی دخترانه
+https://stream8.cinerama.uz/1445/tracks-v1a1/mono.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219644.png" group-title="کودک و نوجوان" ,مون باگ
+https://moonbug-rokuus.amagi.tv/playlist.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219737.png" group-title="کودک و نوجوان" ,گوگولی تون
+https://stream-us-east-1.getpublica.com/playlist.m3u8?network_id=37
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219748.png" group-title="کوردی" ,تی‌آر‌تی کوردی
+https://tv-trtkurdi.medya.trt.com.tr/master.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219441.jpg" group-title="کوردی" ,رودو تی‌وی
+https://live.rudaw.net/hls/rudaw-tv/master.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219594.png" group-title="کوردی" ,کانال کوردی
+https://kurdchhls.wns.live/hls/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219593.png" group-title="کوردی" ,کومالا تیوی
+https://komhls.wns.live/hls/stream.m3u8

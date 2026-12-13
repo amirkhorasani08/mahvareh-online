@@ -1,4 +1,4 @@
-// Watch Satellite TV — FULLY STATIC front-end (2026-12-01).
+// Mahvareh Online — FULLY STATIC front-end (2026-12-01).
 // No backend, no /api/*, no Telegram Serverless, no initData, no auth.
 // The app fetches the public playlists DIRECTLY in the browser and
 // parses them client-side (data.js: FEEDS + parseM3u + filters). Both
@@ -26,12 +26,25 @@ const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : 
 // calls and sends no auth headers anywhere.
 const IN_TELEGRAM = !!(tg && tg.initData);
 if (tg) { try { tg.ready(); tg.expand(); } catch (e) { /* plain browser */ } }
-// Device platform for the no-CORS filter ('android', 'ios', ...):
-// Android hides the no-CORS hosts (hls.js can't play them) while iOS
-// native HLS can. Outside Telegram, fall back to a UA test.
+// Device platform ('android', 'ios', ...), used for the VLC deep
+// link format. The no-CORS visibility filter no longer keys off the
+// platform — it keys off native-HLS capability (NATIVE_HLS_CAPABLE
+// below), like the TV app always did. Outside Telegram, fall back
+// to a UA test.
 const PLATFORM = (tg && typeof tg.platform === 'string' && tg.platform)
   ? tg.platform.toLowerCase()
   : (/android/i.test(navigator.userAgent || '') ? 'android' : '');
+
+// CORS proxy Worker (proxy-worker/, separate from the stats/fonts
+// Worker) — last-resort playback for no-CORS channels, offered ONLY
+// as a manual «پخش با پروکسی» button in the failure panel, never
+// automatically: the free tier holds ~55 viewing-hours/day across
+// all users (~1,800 requests/viewer-hour, 100k/day). Empty string =
+// disabled (zero UI/behavior change). After deploying the Worker,
+// set this to its origin, e.g.
+// 'https://mahvareh-proxy.reza-shakeri.workers.dev', sync
+// static/ -> web/, rebuild, and GitHub-sync.
+const PROXY_BASE = '';
 
 // --- Anonymous usage analytics (Cloudflare only) ---
 // The app reports exactly ONE event: 'app_open', once per tab. That
@@ -126,18 +139,30 @@ const I18N = {
     recStoppedNewChannel: 'ضبط متوقف شد چون کانال عوض شد — بخش ضبط‌شده دانلود شد.',
     recSegmentMode: 'در حال ضبط تکه‌ای (TS)…',
     recSegOffset: 'ضبط تکه‌ای ممکنه چند ثانیه با چیزی که می‌بینی اختلاف داشته باشه',
+    subtitleLabel: 'زیرنویس زنده',
+    subtitleLoading: 'در حال دانلود مدل زیرنویس… {pct}٪',
+    subtitleListening: 'در حال گوش دادن…',
+    subtitleNoChannel: 'اول یه شبکه رو پخش کن، بعد زیرنویس زنده رو بزن.',
+    subtitleUnsupported: 'زیرنویس زنده تو این مرورگر پشتیبانی نمی‌شه.',
+    subtitleNoAudio: 'صدای این شبکه برای زیرنویس در دسترس نیست — یه شبکه‌ی دیگه رو امتحان کن.',
+    subtitleLoadFail: 'دانلود مدل زیرنویس نشد — اینترنت رو چک کن و دوباره بزن.',
+    subtitleFail: 'زیرنویس زنده متوقف شد — دوباره بزن تا از نو شروع بشه.',
+    vlcLabel: 'پخش در VLC',
+    proxyLabel: 'پخش با پروکسی',
+    nativeFail: 'پخش مستقیم این شبکه نشد — می‌تونی با VLC امتحان کنی یا منبع دیگه رو بزنی.',
+    reportShort: 'گزارش',
     radioLabel: '📻 رادیو',
     epgNow: 'الان',
     epgNext: 'بعدی',
     installIosTitle: 'نصب روی آیفون',
     installIosStep1: 'دکمه‌ی Share (مربع با فلش به بالا) رو بزن',
     installIosStep2: 'گزینه‌ی «Add to Home Screen» رو انتخاب کن',
-    installIosStep3: 'دکمه‌ی Add رو بزن — آیکون ماهواره آنلاین میاد روی هوم‌اسکرین',
+    installIosStep3: 'دکمه‌ی Add رو بزن — آیکون Mahvareh Online میاد روی هوم‌اسکرین',
     installAndroidHint: 'برای نصب، از منوی مرورگر گزینه‌ی «Install app» رو بزن',
     installClose: 'باشه',
   },
   en: {
-    brandTitle: 'Watch Satellite TV',
+    brandTitle: 'Mahvareh Online',
     brandSub: 'Live satellite TV channels, no dish',
     idleText: 'Pick a channel to watch',
     reportBtn: 'Not playing? Report it',
@@ -182,18 +207,30 @@ const I18N = {
     recStoppedNewChannel: 'Recording stopped because the channel changed — the recorded part was downloaded.',
     recSegmentMode: 'Recording segments (TS)…',
     recSegOffset: 'Segment recording may be a few seconds ahead of what you see',
+    subtitleLabel: 'Live captions',
+    subtitleLoading: 'Downloading the caption model… {pct}%',
+    subtitleListening: 'Listening…',
+    subtitleNoChannel: 'Play a channel first, then tap Live captions.',
+    subtitleUnsupported: 'Live captions are not supported in this browser.',
+    subtitleNoAudio: 'This channel’s audio is not available for captions — try another channel.',
+    subtitleLoadFail: 'Couldn’t download the caption model — check your connection and tap again.',
+    subtitleFail: 'Live captions stopped — tap again to restart.',
+    vlcLabel: 'Play in VLC',
+    proxyLabel: 'Play via proxy',
+    nativeFail: 'Direct playback failed — try VLC or another source.',
+    reportShort: 'Report',
     radioLabel: '📻 Radio',
     epgNow: 'Now',
     epgNext: 'Next',
     installIosTitle: 'Install on iPhone',
     installIosStep1: 'Tap the Share button (square with an arrow pointing up)',
     installIosStep2: 'Choose “Add to Home Screen”',
-    installIosStep3: 'Tap Add — the Satellite Online icon appears on your home screen',
+    installIosStep3: 'Tap Add — the Mahvareh Online icon appears on your home screen',
     installAndroidHint: 'To install, open the browser menu and choose “Install app”',
     installClose: 'Got it',
   },
   zh: {
-    brandTitle: '卫星直播',
+    brandTitle: '卫星在线',
     brandSub: '卫星电视频道直播，无需卫星锅',
     idleText: '选择一个频道开始观看',
     reportBtn: '无法播放？请报告',
@@ -238,18 +275,30 @@ const I18N = {
     recStoppedNewChannel: '频道已切换，录制停止——已录制的部分已下载。',
     recSegmentMode: '正在分段录制 (TS)…',
     recSegOffset: '分段录制可能比您看到的画面快几秒',
+    subtitleLabel: '实时字幕',
+    subtitleLoading: '正在下载字幕模型… {pct}%',
+    subtitleListening: '正在聆听…',
+    subtitleNoChannel: '请先播放一个频道，再点击实时字幕。',
+    subtitleUnsupported: '此浏览器不支持实时字幕。',
+    subtitleNoAudio: '此频道的音频无法用于字幕——请试试其他频道。',
+    subtitleLoadFail: '字幕模型下载失败——请检查网络后重试。',
+    subtitleFail: '实时字幕已停止——再次点击重新开始。',
+    vlcLabel: '用 VLC 播放',
+    proxyLabel: '通过代理播放',
+    nativeFail: '直接播放失败——可以试试 VLC 或其他来源。',
+    reportShort: '报告',
     radioLabel: '📻 广播',
     epgNow: '正在播出',
     epgNext: '接下来',
     installIosTitle: '在 iPhone 上安装',
     installIosStep1: '点击分享按钮（带向上箭头的方框）',
     installIosStep2: '选择“添加到主屏幕”',
-    installIosStep3: '点击“添加”——“卫星在线”图标会出现在主屏幕上',
+    installIosStep3: '点击“添加”——“Mahvareh Online”图标会出现在主屏幕上',
     installAndroidHint: '要安装，请打开浏览器菜单并选择“安装应用”',
     installClose: '知道了',
   },
   ar: {
-    brandTitle: 'البث الفضائي المباشر',
+    brandTitle: 'البث الفضائي عبر الإنترنت',
     brandSub: 'قنوات فضائية مباشرة، بدون طبق',
     idleText: 'اختر قناة للمشاهدة',
     reportBtn: 'لا يعمل؟ أبلغ عنه',
@@ -294,18 +343,30 @@ const I18N = {
     recStoppedNewChannel: 'توقف التسجيل لأن القناة تغيّرت — تم تنزيل الجزء المسجّل.',
     recSegmentMode: 'جارٍ تسجيل المقاطع (TS)…',
     recSegOffset: 'قد يكون تسجيل المقاطع متقدماً بضع ثوانٍ عما تشاهده',
+    subtitleLabel: 'ترجمة مباشرة',
+    subtitleLoading: 'جارٍ تنزيل نموذج الترجمة… {pct}٪',
+    subtitleListening: 'جارٍ الاستماع…',
+    subtitleNoChannel: 'شغّل قناة أولاً، ثم اضغط «ترجمة مباشرة».',
+    subtitleUnsupported: 'الترجمة المباشرة غير مدعومة في هذا المتصفح.',
+    subtitleNoAudio: 'صوت هذه القناة غير متاح للترجمة — جرّب قناة أخرى.',
+    subtitleLoadFail: 'تعذّر تنزيل نموذج الترجمة — تحقق من الاتصال واضغط مجدداً.',
+    subtitleFail: 'توقفت الترجمة المباشرة — اضغط مجدداً لإعادة البدء.',
+    vlcLabel: 'تشغيل في VLC',
+    proxyLabel: 'التشغيل عبر البروكسي',
+    nativeFail: 'فشل التشغيل المباشر — جرّب VLC أو مصدرًا آخر.',
+    reportShort: 'إبلاغ',
     radioLabel: '📻 راديو',
     epgNow: 'الآن',
     epgNext: 'التالي',
     installIosTitle: 'التثبيت على آيفون',
     installIosStep1: 'اضغط على زر المشاركة (مربع بسهم لأعلى)',
     installIosStep2: 'اختر «إضافة إلى الشاشة الرئيسية»',
-    installIosStep3: 'اضغط «إضافة» — ستظهر أيقونة «الأقمار الصناعية أونلاين» على شاشتك الرئيسية',
+    installIosStep3: 'اضغط «إضافة» — ستظهر أيقونة «Mahvareh Online» على شاشتك الرئيسية',
     installAndroidHint: 'للتثبيت، افتح قائمة المتصفح واختر «تثبيت التطبيق»',
     installClose: 'حسنًا',
   },
   ru: {
-    brandTitle: 'Спутниковое ТВ',
+    brandTitle: 'Спутник онлайн',
     brandSub: 'Спутниковые каналы в прямом эфире, без антенны',
     idleText: 'Выберите канал для просмотра',
     reportBtn: 'Не работает? Сообщить',
@@ -350,13 +411,25 @@ const I18N = {
     recStoppedNewChannel: 'Запись остановлена: канал сменился — записанная часть скачана.',
     recSegmentMode: 'Запись сегментов (TS)…',
     recSegOffset: 'Запись сегментов может на несколько секунд опережать то, что вы видите',
+    subtitleLabel: 'Живые субтитры',
+    subtitleLoading: 'Загрузка модели субтитров… {pct}%',
+    subtitleListening: 'Слушаю…',
+    subtitleNoChannel: 'Сначала запустите канал, затем нажмите «Живые субтитры».',
+    subtitleUnsupported: 'Живые субтитры не поддерживаются в этом браузере.',
+    subtitleNoAudio: 'Звук этого канала недоступен для субтитров — попробуйте другой канал.',
+    subtitleLoadFail: 'Не удалось загрузить модель субтитров — проверьте соединение и нажмите ещё раз.',
+    subtitleFail: 'Живые субтитры остановлены — нажмите ещё раз, чтобы начать заново.',
+    vlcLabel: 'Открыть в VLC',
+    proxyLabel: 'Воспроизвести через прокси',
+    nativeFail: 'Прямое воспроизведение не удалось — попробуйте VLC или другой источник.',
+    reportShort: 'Сообщить',
     radioLabel: '📻 Радио',
     epgNow: 'Сейчас',
     epgNext: 'Далее',
     installIosTitle: 'Установка на iPhone',
     installIosStep1: 'Нажмите кнопку «Поделиться» (квадрат со стрелкой вверх)',
     installIosStep2: 'Выберите «На экран „Домой“»',
-    installIosStep3: 'Нажмите «Добавить» — значок «Спутник онлайн» появится на главном экране',
+    installIosStep3: 'Нажмите «Добавить» — значок «Mahvareh Online» появится на главном экране',
     installAndroidHint: 'Чтобы установить, откройте меню браузера и выберите «Установить приложение»',
     installClose: 'Понятно',
   },
@@ -422,6 +495,13 @@ const pipBtn = document.getElementById('pipBtn');
 const sleepBtn = document.getElementById('sleepBtn');
 const shareBtn = document.getElementById('shareBtn');
 const recBtn = document.getElementById('recBtn');
+const subtitleBtn = document.getElementById('subtitleBtn');
+const vlcBtn = document.getElementById('vlcBtn');
+const embedFrame = document.getElementById('embedFrame');
+const subtitleOverlay = document.getElementById('subtitleOverlay');
+const subtitleTextEl = document.getElementById('subtitleText');
+const subtitleProgressEl = document.getElementById('subtitleProgress');
+const subtitleProgressBar = document.getElementById('subtitleProgressBar');
 const audioOverlay = document.getElementById('audioOverlay');
 const audioLogo = document.getElementById('audioLogo');
 const audioName = document.getElementById('audioName');
@@ -492,6 +572,22 @@ syncFsBtn();
 const langSelect = document.getElementById('langSelect');
 const failActionsEl = document.getElementById('failActions');
 const altBtn = document.getElementById('altBtn');
+const vlcFailBtn = document.getElementById('vlcFailBtn');
+const proxyFailBtn = document.getElementById('proxyFailBtn');
+const reportFailBtn = document.getElementById('reportFailBtn');
+
+// Native-HLS capability decides the no-CORS filter (same rule as the
+// TV app): a browser whose own media stack plays HLS (iOS Safari,
+// Android Chrome/WebView, recent desktop Chrome, desktop Safari)
+// can attempt no-CORS streams directly — the native player is not
+// bound by CORS, only JavaScript reads are. A browser without it
+// (Firefox, older desktop Chrome) can only use hls.js, which can
+// never read a no-CORS stream, so those rows stay hidden there
+// instead of erroring on every tap. Capability, not UA sniffing:
+// canPlayType is the browser's own answer.
+const NATIVE_HLS_CAPABLE = (() => {
+  try { return !!video.canPlayType('application/vnd.apple.mpegurl'); } catch (e) { return false; }
+})();
 
 let hls = null;
 let currentFeed = 'fas';
@@ -513,6 +609,15 @@ let query = '';
 let allResults = [];
 let searchTimer = null;
 let searchSeq = 0;
+// List phases ('loading' | 'ready' | 'error'), tracked separately
+// for the feed and for search so renderList can tell "still
+// fetching" (skeleton loader) apart from "loaded but empty"
+// («چیزی پیدا نشد») and from a load error (status line only).
+// feedPhase starts 'loading': the first render happens before
+// loadFeed() runs, and it must show the loader, not the empty
+// text (Reza's screenshot, 2026-12-12).
+let feedPhase = 'loading';
+let searchPhase = 'ready';
 
 // --- Feed cache: feedKey -> { rows, fetchedAt } (in-memory, 12h TTL) ---
 const feedCache = new Map();
@@ -534,15 +639,17 @@ async function loadHidden() {
 
 // Rows the user may actually see: https only (an http stream cannot
 // play inside the https page — mixed content), hidden rows removed,
-// and on Android the no-CORS hosts removed (hls.js can't play them;
-// iOS native HLS can). Favorites are NOT filtered here — the server
-// didn't filter them either, and the user chose them explicitly.
+// and — only where the browser has no native HLS — the no-CORS hosts
+// removed (hls.js can never read them; a native-HLS browser attempts
+// them directly and falls back to the VLC panel on failure, so
+// Android now shows them like iOS always did). Favorites are NOT
+// filtered here — the server didn't filter them either, and the user
+// chose them explicitly.
 function visibleRows(rows) {
-  const android = PLATFORM === 'android';
   return rows.filter((c) => {
     if (c.tier !== 'https') return false;
     if (hiddenSet.has(c.feed + '|' + c.url)) return false;
-    if (android && isNoCorsUrl(c.url)) return false;
+    if (!NATIVE_HLS_CAPABLE && isNoCorsUrl(c.url)) return false;
     return true;
   });
 }
@@ -573,6 +680,13 @@ async function fetchFeedRows(feedKey) {
   }));
   if (Object.keys(texts).length === 0) throw new Error('playlist fetch failed');
   return buildFeedRows(feedKey, texts);
+}
+
+// True when getFeedRows would answer from cache without a network
+// fetch — loadFeed uses it to skip the skeleton on cached feeds.
+function isFeedFresh(feedKey) {
+  const cached = feedCache.get(feedKey);
+  return !!cached && Date.now() - cached.fetchedAt < REFRESH_AFTER_S * 1000;
 }
 
 async function getFeedRows(feedKey, { force = false } = {}) {
@@ -725,10 +839,15 @@ function applyLang(l) {
   document.getElementById('idleText').textContent = S('idleText');
   reportBtn.textContent = S('reportBtn');
   altBtn.textContent = S('tryOther');
+  if (vlcBtn) { vlcBtn.textContent = '▶ ' + S('vlcLabel'); vlcBtn.setAttribute('aria-label', S('vlcLabel')); }
+  if (vlcFailBtn) { vlcFailBtn.textContent = '▶ ' + S('vlcLabel'); vlcFailBtn.setAttribute('aria-label', S('vlcLabel')); }
+  if (proxyFailBtn) { proxyFailBtn.textContent = '▶ ' + S('proxyLabel'); proxyFailBtn.setAttribute('aria-label', S('proxyLabel')); }
+  if (reportFailBtn) reportFailBtn.textContent = S('reportShort');
   if (audioBtn) { audioBtn.textContent = '🎧 ' + S('audioOnly'); audioBtn.setAttribute('aria-label', S('audioOnly')); }
   if (pipBtn) pipBtn.setAttribute('aria-label', S('pipLabel'));
   if (shareBtn) { shareBtn.textContent = '↗ ' + S('shareLabel'); shareBtn.setAttribute('aria-label', S('shareLabel')); }
   if (recBtn) updateRecBtn();
+  updateSubtitleBtn();
   if (continueTitleEl) continueTitleEl.textContent = S('continueTitle');
   updateSleepBtn();
   searchEl.placeholder = S('searchPh');
@@ -785,6 +904,28 @@ function playIcon() {
   return s;
 }
 
+// Quality badge (1080p / 720p / SD …) beside the channel name.
+// Probed fas heights come from quality.json (merged in data.js via
+// setQualityMap); other feeds use the quality marker in the name.
+// Unknown quality -> null (no badge, never a guess).
+function qualityBadge(c) {
+  const q = channelQuality(c);
+  if (!q) return null;
+  const b = document.createElement('span');
+  b.className = 'quality-badge' + (q.height >= 720 ? ' hd' : '');
+  b.textContent = q.label;
+  b.setAttribute('aria-label', q.label);
+  return b;
+}
+
+async function loadQualityMap() {
+  try {
+    const res = await fetch('quality.json');
+    if (!res.ok) return;
+    setQualityMap(await res.json());
+  } catch (e) { /* badges fall back to name markers only */ }
+}
+
 function appendRows(rows) {
   rows.forEach((c) => {
     const li = document.createElement('li');
@@ -802,13 +943,18 @@ function appendRows(rows) {
     }
     const body = document.createElement('div');
     body.className = 'item-body';
+    const nameRow = document.createElement('div');
+    nameRow.className = 'item-name-row';
     const name = document.createElement('div');
     name.className = 'item-name';
-    name.textContent = c.name;
+    name.textContent = displayChannelName(c);
+    nameRow.appendChild(name);
+    const badge = qualityBadge(c);
+    if (badge) nameRow.appendChild(badge);
     const group = document.createElement('div');
     group.className = 'item-group';
     group.textContent = c.group || '';
-    body.appendChild(name);
+    body.appendChild(nameRow);
     body.appendChild(group);
     const epg = document.createElement('div');
     epg.className = 'item-epg';
@@ -834,16 +980,47 @@ function appendRows(rows) {
   });
 }
 
+// Skeleton placeholder rows shown while a feed/search is loading:
+// same height and logo shape as a real .item row, so the list does
+// not jump when the channels arrive. Purely decorative
+// (aria-hidden); the status line carries the loading text.
+function appendSkeletonRows() {
+  for (let i = 0; i < 6; i++) {
+    const li = document.createElement('li');
+    li.className = 'skel-row';
+    li.setAttribute('aria-hidden', 'true');
+    const logo = document.createElement('div');
+    logo.className = 'skel skel-logo';
+    const body = document.createElement('div');
+    body.className = 'skel-body';
+    const line1 = document.createElement('div');
+    line1.className = 'skel skel-line skel-w60';
+    const line2 = document.createElement('div');
+    line2.className = 'skel skel-line skel-w35';
+    body.appendChild(line1);
+    body.appendChild(line2);
+    li.appendChild(logo);
+    li.appendChild(body);
+    listEl.appendChild(li);
+  }
+}
+
 function renderList() {
   renderContinue();
   const rows = filtered();
+  const phase = query.trim().length >= 2 ? searchPhase : feedPhase;
   listEl.innerHTML = '';
-  emptyEl.hidden = rows.length !== 0;
+  // «چیزی پیدا نشد» is only for a finished, genuinely empty list —
+  // never while loading (skeleton instead) or after a load error
+  // (the status line already explains).
+  emptyEl.hidden = rows.length !== 0 || phase !== 'ready';
+  listEl.setAttribute('aria-busy', phase === 'loading' ? 'true' : 'false');
   const n = rows.length;
   countEl.textContent = rows.length ? countText(n) : '';
   renderedCount = Math.min(PAGE_SIZE, rows.length);
   hasMore = renderedCount < rows.length;
-  appendRows(rows.slice(0, renderedCount));
+  if (phase === 'loading' && rows.length === 0) appendSkeletonRows();
+  else appendRows(rows.slice(0, renderedCount));
   fillEpgLines();
 }
 
@@ -858,6 +1035,39 @@ function loadMoreRows() {
 }
 
 let playSeq = 0;
+// Generation token for the stream currently being loaded into the
+// <video> element. playSeq alone is not enough to attribute media
+// events: an error queued by the PREVIOUS channel (or by resetPlayer
+// removing its src) can be dispatched after the next channel has
+// already installed its handlers, and the property handler has no
+// idea which load the event belongs to. That made one dead channel
+// poison every later selection with the same failure panel until
+// the user tapped the native big-play button (Reza, 2026-12-12).
+// Every loadStream() therefore gets its own token; handlers and
+// play() rejections only act while their token is still active.
+let loadSeq = 0;
+let activeLoad = null;
+function invalidateActiveLoad() {
+  if (activeLoad && activeLoad.onLoadStart && video.removeEventListener) {
+    video.removeEventListener('loadstart', activeLoad.onLoadStart);
+  }
+  loadSeq++;
+  activeLoad = null;
+  video.onerror = null;
+  video.onplaying = null;
+}
+
+// Native-playback attempt watchdog (no-CORS channels on Android /
+// desktop): success is the 'playing' event (or enough buffered data
+// by the deadline); failure is an error event, a play() rejection,
+// or NATIVE_ATTEMPT_TIMEOUT_MS with no progress — some native stacks
+// hang silently instead of erroring. `let`, not const, so tests can
+// shrink the window.
+let NATIVE_ATTEMPT_TIMEOUT_MS = 8000;
+let nativeAttempt = null; // { timer } of the in-flight attempt
+function clearNativeAttempt() {
+  if (nativeAttempt) { clearTimeout(nativeAttempt.timer); nativeAttempt = null; }
+}
 
 // Full player reset before every channel switch. Just assigning a new
 // video.src does NOT reliably recover a <video> element whose previous
@@ -867,6 +1077,13 @@ let playSeq = 0;
 // Mini App was closed and reopened. pause + remove src + load() forces
 // the element back to NETWORK_EMPTY and clears the error.
 function resetPlayer() {
+  clearNativeAttempt();
+  // Detach the previous load's handlers BEFORE touching the element:
+  // pause/remove-src/load can queue an error event, and it must not
+  // be delivered to the next channel's handler as if that channel
+  // had failed. beginLoad() installs fresh, token-guarded handlers.
+  invalidateActiveLoad();
+  hideEmbedPlayer();
   try { video.pause(); } catch (e) { /* already paused */ }
   if (hls) { try { hls.destroy(); } catch (e) { /* already dead */ } hls = null; }
   video.removeAttribute('src');
@@ -890,7 +1107,7 @@ try {
 function pushHistory(c) {
   try {
     watchHistory = watchHistory.filter((x) => x.url !== c.url);
-    watchHistory.unshift({ id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url, tvgId: c.tvgId || null, ts: Date.now() });
+    watchHistory.unshift({ id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url, tvgId: c.tvgId || null, embed: c.embed || null, ts: Date.now() });
     if (watchHistory.length > HIST_CAP) watchHistory.length = HIST_CAP;
     try { localStorage.setItem(HIST_KEY, JSON.stringify(watchHistory)); } catch (e) { /* storage unavailable */ }
     renderContinue();
@@ -920,8 +1137,10 @@ function renderContinue() {
     }
     const n = document.createElement('span');
     n.className = 'continue-name';
-    n.textContent = c.name;
+    n.textContent = displayChannelName(c);
     b.appendChild(n);
+    const badge = qualityBadge(c);
+    if (badge) b.appendChild(badge);
     b.addEventListener('click', () => play(c));
     continueRow.appendChild(b);
   });
@@ -1000,6 +1219,8 @@ function cycleSleep() {
   sleepTimer = setTimeout(() => {
     clearSleep();
     if (recIsActive()) stopRecording('change');
+    // No restore reload: resetPlayer() stops the element next.
+    if (subState === 'loading' || subState === 'on') stopSubtitles(false);
     resetPlayer();
     idleOverlay.hidden = false;
     fsBtn.hidden = true;
@@ -1038,7 +1259,7 @@ if (pipBtn) {
 // plays even before the feed list loads); the param is cleaned from
 // the address bar after handling, like the install param.
 function encodeChannelLink(c) {
-  const payload = JSON.stringify({ f: c.feed, n: c.name, u: c.url, l: c.logo || '', g: c.group || '', t: c.tvgId || null });
+  const payload = JSON.stringify({ f: c.feed, n: c.name, u: c.url, l: c.logo || '', g: c.group || '', t: c.tvgId || null, e: c.embed || null });
   const b64 = btoa(unescape(encodeURIComponent(payload)));
   return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
@@ -1050,7 +1271,7 @@ function decodeChannelLink(param) {
     const o = JSON.parse(decodeURIComponent(escape(atob(b64))));
     if (!o || !o.u || !o.n) return null;
     const feed = o.f || 'fas';
-    return { id: feed + '|' + o.u, feed, name: o.n, logo: o.l || '', group: o.g || '', url: o.u, tvgId: o.t || null };
+    return { id: feed + '|' + o.u, feed, name: o.n, logo: o.l || '', group: o.g || '', url: o.u, tvgId: o.t || null, embed: o.e || null };
   } catch (e) { return null; }
 }
 
@@ -1074,6 +1295,758 @@ async function shareCurrentChannel() {
   }
 }
 if (shareBtn) shareBtn.addEventListener('click', shareCurrentChannel);
+
+// --- External player (VLC) for no-CORS channels ---
+// A native app is not a browser: CORS does not exist there, so VLC
+// plays streams hls.js can never read. Offered as a player tool on
+// no-CORS channels and in their failure panel. Deep-link formats:
+// Android intent (package-pinned, Play Store fallback when VLC is
+// not installed), iOS vlc-x-callback, desktop vlc:// handler.
+function vlcUrlFor(url, platform) {
+  if (platform === 'android') {
+    const rest = String(url).replace(/^https?:\/\//i, '');
+    return 'intent://' + rest
+      + '#Intent;scheme=https;package=org.videolan.vlc;type=video/*'
+      + ';S.browser_fallback_url='
+      + encodeURIComponent('https://play.google.com/store/apps/details?id=org.videolan.vlc')
+      + ';end';
+  }
+  if (platform === 'ios') {
+    return 'vlc-x-callback://x-callback-url/stream?url=' + encodeURIComponent(url);
+  }
+  return 'vlc://' + url;
+}
+function vlcPlatform() {
+  const ua = navigator.userAgent || '';
+  if (PLATFORM === 'android' || /android/i.test(ua)) return 'android';
+  if (PLATFORM === 'ios' || /iPad|iPhone|iPod/.test(ua)
+    || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';
+  return 'other';
+}
+function openInVlc() {
+  if (!currentChannel) return;
+  // Stop in-app playback first so the two players never overlap.
+  try { video.pause(); } catch (e) { /* already paused */ }
+  window.location.href = vlcUrlFor(currentChannel.url, vlcPlatform());
+}
+if (vlcBtn) vlcBtn.addEventListener('click', openInVlc);
+if (vlcFailBtn) vlcFailBtn.addEventListener('click', openInVlc);
+
+// --- CORS proxy (last resort, manual only) ---
+// When PROXY_BASE is set (proxy Worker deployed), the failure panel
+// of a no-CORS channel gains «پخش با پروکسی»: the stream is loaded
+// through the Worker, which re-serves it with CORS *, so hls.js
+// plays it in-app with full features (quality / recording / live
+// subtitles). Never automatic — the Worker's free tier holds only
+// ~55 viewing-hours/day across all users. While PROXY_BASE is ''
+// this whole section is inert: no button, no behavior change.
+let proxyMode = false; // current play() goes through the proxy
+let proxyForUrl = ''; // channel URL the user chose proxy for
+function proxiedUrl(url) {
+  return PROXY_BASE + '/p?u=' + encodeURIComponent(url);
+}
+function playViaProxy() {
+  if (!PROXY_BASE || !currentChannel) return;
+  proxyForUrl = currentChannel.url;
+  // keepTried: this is the same channel, second attempt — «منبع
+  // دیگه» must still not replay streams already tried.
+  play(currentChannel, true);
+}
+if (proxyFailBtn) proxyFailBtn.addEventListener('click', playViaProxy);
+
+// --- Dormant iframe-embed player ---
+// If a channel row ever carries an embed URL (the network's official
+// player page), play() renders it in an iframe instead of the video
+// element. No current channel has one — mechanism + data plumbing
+// only (parseM3u embed-url attribute -> row.embed -> favorites /
+// history / share snapshots). https only: an http embed would be
+// mixed content inside the https page.
+function channelEmbedUrl(c) {
+  return (c && typeof c.embed === 'string' && /^https:\/\//i.test(c.embed)) ? c.embed : null;
+}
+function showEmbedPlayer(c) {
+  if (!embedFrame) return;
+  video.hidden = true;
+  videoWrap.classList.add('embed-on');
+  embedFrame.src = channelEmbedUrl(c);
+  embedFrame.hidden = false;
+  idleOverlay.hidden = true;
+  fsBtn.hidden = true;
+}
+function hideEmbedPlayer() {
+  if (!embedFrame || embedFrame.hidden) return;
+  embedFrame.hidden = true;
+  embedFrame.removeAttribute('src');
+  videoWrap.classList.remove('embed-on');
+  video.hidden = false;
+}
+
+
+// --- Live subtitles (prototype, 2026-12-12) ---
+// In-browser Whisper (transformers.js) transcribes the playing
+// channel's audio to Persian captions, entirely on the user's
+// device. LAZY BY DESIGN: nothing for this feature loads until
+// the button is tapped — no worker, no transformers.js CDN
+// import, no ~79 MB model download, no Web Audio graph. The
+// worker (subtitles-worker.js) is created on first tap; it pulls
+// transformers.js from jsDelivr and whisper-base (q8) from
+// Hugging Face, both cached by the browser afterwards. Neither
+// is in the service-worker precache.
+//
+// Audio path: createMediaElementSource(video) permanently
+// reroutes the element's audio through the AudioContext, so once
+// created, source -> destination stays connected FOREVER (that is
+// what the user hears). Toggling subtitles off disconnects only
+// the capture tap; disconnecting the source itself would mute
+// the channel. Re-enabling reconnects the same capture node —
+// createMediaElementSource may only be called once per element.
+//
+// Capture: AudioWorklet where available, ScriptProcessor
+// fallback. PCM is mixed to mono, accumulated into ~8 s windows
+// (1 s overlap), downsampled to 16 kHz, and sent to the worker.
+// While inference is busy only the LATEST window is kept, so a
+// slow phone drops stale audio instead of lagging further and
+// further behind. Exact-zero PCM for 4 s while the video is
+// demonstrably playing means the tap is silent — a no-CORS
+// stream (native HLS / direct file) or a channel with no audio
+// track — and the user gets an honest message instead of a
+// hanging "listening" state.
+//
+// iOS native HLS + Web Audio (fix attempt 2026-12-12): Reza's
+// iPhone test on a CORS-* US channel hit the silence verdict —
+// the element loads cross-origin WITHOUT CORS mode, so the
+// media-element source outputs exact zeros even though the
+// stream itself sends CORS *. When subtitles are enabled on a
+// CORS-known channel playing through the native path (no hls.js
+// instance), we set video.crossOrigin = 'anonymous' and reload
+// the current stream so it loads in CORS mode; Safari may then
+// feed real audio to the tap. Known no-CORS channels never get
+// crossOrigin (it would break their native playback) — they get
+// the honest message immediately. Toggling subtitles off, any
+// subtitle failure, and the silence verdict all restore
+// crossOrigin = null and reload, so the element returns to its
+// original state; a reload that errors falls back to a plain
+// reload, so enabling subtitles can never kill playback. The
+// hls.js path (Android/desktop) is untouched — it already has
+// data access. Whether iOS actually feeds the tap in CORS mode
+// is unproven until Reza's phone test.
+const SUB_WINDOW_S = 8;
+const SUB_OVERLAP_S = 1;
+const SUB_TARGET_RATE = 16000;
+const SUB_SILENCE_S = 4;
+const SUB_RMS_MIN = 0.0015;
+const SUB_LOAD_IDLE_MS = 90000;
+let subState = 'off'; // 'off' | 'loading' | 'on' | 'error'
+let subWorker = null;
+let subWorkerReady = false;
+let subSession = 0;
+let subJobId = 0;
+let subBusy = false;
+let subPendingAudio = null;
+let subAudioCtx = null;
+let subSourceNode = null;
+let subCaptureNode = null;
+let subMuteGain = null;
+let subCaptureConnected = false;
+let subPcmChunks = [];
+let subPcmLength = 0;
+let subSilenceSamples = 0;
+let subHeardAudio = false;
+let subLastVideoTime = null;
+let subLastAdvanceAt = 0;
+let subCaptionTimer = null;
+let subLoadTimer = null;
+let subProgressFiles = new Map();
+let subProgressPct = 0;
+let subCrossOrigin = false; // we set video.crossOrigin for subtitles
+
+function subtitleSupported() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  return !!(subtitleBtn && typeof Worker !== 'undefined' && AC);
+}
+
+function updateSubtitleBtn() {
+  if (!subtitleBtn) return;
+  const active = subState === 'loading' || subState === 'on';
+  subtitleBtn.textContent = subState === 'loading'
+    ? 'CC ' + num(subProgressPct) + (RTL_LANGS.has(lang) ? '٪' : '%')
+    : 'CC ' + S('subtitleLabel');
+  subtitleBtn.setAttribute('aria-label', S('subtitleLabel'));
+  subtitleBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  subtitleBtn.classList.toggle('on', active);
+}
+
+function setSubtitleOverlay(text, pct) {
+  if (!subtitleOverlay || !subtitleTextEl) return;
+  if (text == null) {
+    subtitleOverlay.hidden = true;
+    subtitleTextEl.textContent = '';
+    if (subtitleProgressEl) subtitleProgressEl.hidden = true;
+    return;
+  }
+  subtitleOverlay.hidden = false;
+  subtitleTextEl.textContent = text;
+  if (subtitleProgressEl && subtitleProgressBar) {
+    if (typeof pct === 'number') {
+      subtitleProgressEl.hidden = false;
+      subtitleProgressBar.style.width = Math.max(0, Math.min(100, pct)) + '%';
+    } else {
+      subtitleProgressEl.hidden = true;
+    }
+  }
+}
+
+function subtitleLoadingText() {
+  return S('subtitleLoading').replace('{pct}', num(subProgressPct));
+}
+
+function clearSubtitleTimers() {
+  if (subCaptionTimer) { clearTimeout(subCaptionTimer); subCaptionTimer = null; }
+  if (subLoadTimer) { clearTimeout(subLoadTimer); subLoadTimer = null; }
+}
+
+function resetSubtitleBuffer() {
+  subPcmChunks = [];
+  subPcmLength = 0;
+  subPendingAudio = null;
+}
+
+// Reload the current stream after flipping video.crossOrigin
+// (the attribute only takes effect on load), preserving the
+// playing state. The play() error handler is intercepted for
+// this one load: if the CORS-mode load fails (the stream turns
+// out to lack CORS despite not being a known no-CORS host), fall
+// back to a plain reload and report subtitles unavailable —
+// enabling subtitles must never take playback down with it.
+function reloadSubtitleStream(url) {
+  if (!url) return;
+  // This reload replaces the element's resource, so the active
+  // load must re-arm on its next loadstart/playing: an error queued
+  // by the pre-reload resource must not fail the channel behind
+  // the subtitle fallback's back.
+  if (activeLoad) activeLoad.armed = false;
+  const wasPlaying = !video.paused && !video.ended;
+  const prevOnError = video.onerror;
+  let settled = false;
+  const cleanup = () => {
+    if (video.onerror === onError) video.onerror = prevOnError;
+    if (video.removeEventListener) video.removeEventListener('playing', onPlaying);
+  };
+  const onPlaying = () => { if (!settled) { settled = true; cleanup(); } };
+  const onError = () => {
+    if (settled) return;
+    settled = true;
+    cleanup();
+    // Plain reload, no CORS mode: the original playback path.
+    subCrossOrigin = false;
+    try { video.crossOrigin = null; } catch (e) { /* stub */ }
+    try { video.removeAttribute('crossorigin'); } catch (e) { /* stub */ }
+    try {
+      video.src = url;
+      video.load();
+      if (wasPlaying) { const p = video.play(); if (p && p.catch) p.catch(() => {}); }
+    } catch (e) { /* element gone */ }
+    if (subState === 'loading' || subState === 'on') {
+      failSubtitles('subtitleNoAudio', false, false);
+    }
+  };
+  video.onerror = onError;
+  if (video.addEventListener) video.addEventListener('playing', onPlaying);
+  // Never leave the intercept installed: if neither 'playing'
+  // nor an error arrives (paused stream, slow load), hand the
+  // error handler back to play() after a grace period.
+  setTimeout(() => { if (!settled) { settled = true; cleanup(); } }, 12000);
+  try {
+    video.src = url;
+    video.load();
+    if (wasPlaying) { const p = video.play(); if (p && p.catch) p.catch(() => {}); }
+  } catch (e) { onError(); }
+}
+
+// CORS-known = not a known no-CORS host (or proxied, which
+// re-serves with CORS *). Only those channels may load in CORS
+// mode; a known no-CORS stream would refuse to play at all.
+function subtitleCorsKnown() {
+  return !!currentChannel && (!isNoCorsUrl(currentChannel.url) || proxyMode);
+}
+
+// Native path = the element itself holds the stream (iOS native
+// HLS, Android native attempt, direct file). With an hls.js
+// instance attached (Android/desktop CORS playback) the tap
+// already gets audio and crossOrigin must not be touched.
+function subtitleNativePath() {
+  return !hls && !!(currentStreamUrl || video.src);
+}
+
+function applySubtitleCrossOrigin() {
+  if (subCrossOrigin || !subtitleCorsKnown() || !subtitleNativePath()) return;
+  const url = currentStreamUrl || currentChannel.url;
+  video.crossOrigin = 'anonymous';
+  subCrossOrigin = true;
+  reloadSubtitleStream(url);
+}
+
+function clearSubtitleCrossOrigin() {
+  if (!subCrossOrigin) return false;
+  subCrossOrigin = false;
+  try { video.crossOrigin = null; } catch (e) { /* stub */ }
+  try { video.removeAttribute('crossorigin'); } catch (e) { /* stub */ }
+  return true;
+}
+
+// Return the element to its original (non-CORS-mode) state.
+// reload=false when the caller is about to load/reset the
+// element itself (channel switch, sleep timer, playback
+// failure) — just clearing the attribute is enough there, and
+// reloading would resurrect a stream that should stay stopped.
+function restoreSubtitleCrossOrigin(reload) {
+  if (!clearSubtitleCrossOrigin() || !reload) return;
+  if (channelEmbedUrl(currentChannel)) return;
+  reloadSubtitleStream(currentStreamUrl || (currentChannel && currentChannel.url));
+}
+
+function stopSubtitleCapture() {
+  if (subCaptureConnected && subSourceNode && subCaptureNode) {
+    try { subSourceNode.disconnect(subCaptureNode); } catch (e) { /* already disconnected */ }
+    try { subCaptureNode.disconnect(); } catch (e) { /* already disconnected */ }
+  }
+  subCaptureConnected = false;
+  resetSubtitleBuffer();
+  // NOTE: subSourceNode -> destination is intentionally left
+  // connected; it carries the audible channel audio.
+}
+
+function failSubtitles(messageKey, terminateWorker, restoreReload = true) {
+  subSession++;
+  subState = 'error';
+  subBusy = false;
+  clearSubtitleTimers();
+  stopSubtitleCapture();
+  // Subtitles are not running: the element goes back to plain
+  // (non-CORS-mode) loading, exactly as before the tap.
+  restoreSubtitleCrossOrigin(restoreReload);
+  if (terminateWorker && subWorker) {
+    try { subWorker.terminate(); } catch (e) { /* already gone */ }
+    subWorker = null;
+    subWorkerReady = false;
+  }
+  setSubtitleOverlay(S(messageKey));
+  setStatus(S(messageKey), true);
+  updateSubtitleBtn();
+}
+
+function stopSubtitles(restoreReload = true) {
+  const wasLoading = subState === 'loading';
+  subSession++;
+  subState = 'off';
+  subBusy = false;
+  clearSubtitleTimers();
+  stopSubtitleCapture();
+  restoreSubtitleCrossOrigin(restoreReload);
+  if (wasLoading && subWorker) {
+    // Tapping again during the model download cancels it; a
+    // later tap starts a fresh worker (browser cache keeps any
+    // files that already arrived).
+    try { subWorker.terminate(); } catch (e) { /* already gone */ }
+    subWorker = null;
+    subWorkerReady = false;
+  }
+  setSubtitleOverlay(null);
+  if (currentChannel) setStatus(S('nowPlaying') + currentChannel.name);
+  updateSubtitleBtn();
+}
+
+// Called from play() / cycleQuality() BEFORE the new stream
+// loads: captions keep running across channel changes (the
+// audio graph is per-element, not per-channel), but buffered
+// audio and the silence verdict belong to the old channel and
+// must not leak into the new one. The crossOrigin attribute is
+// decided here too, while it can still take effect on the
+// upcoming load with no extra reload: kept/set for a CORS-known
+// channel on the native-first path (Apple/Safari), cleared
+// otherwise — a known no-CORS channel must never load in CORS
+// mode, and it gets the honest message immediately instead of
+// after a silence verdict. (currentChannel is already the new
+// channel when play() calls this.)
+function onSubtitleChannelChange() {
+  resetSubtitleBuffer();
+  subSilenceSamples = 0;
+  subHeardAudio = false;
+  subLastVideoTime = null;
+  subLastAdvanceAt = Date.now();
+  if (subState === 'loading' || subState === 'on') {
+    if (!subtitleCorsKnown() || channelEmbedUrl(currentChannel)) {
+      clearSubtitleCrossOrigin();
+      failSubtitles('subtitleNoAudio', false, false);
+      return;
+    }
+    if (preferNativeHls()) {
+      video.crossOrigin = 'anonymous';
+      subCrossOrigin = true;
+    } else {
+      clearSubtitleCrossOrigin();
+    }
+  }
+  if (subState === 'on') setSubtitleOverlay(S('subtitleListening'));
+  else if (subState === 'error') {
+    subState = 'off';
+    setSubtitleOverlay(null);
+    updateSubtitleBtn();
+  }
+}
+
+function armSubtitleLoadTimer(session) {
+  if (subLoadTimer) clearTimeout(subLoadTimer);
+  subLoadTimer = setTimeout(() => {
+    if (session === subSession && subState === 'loading') {
+      failSubtitles('subtitleLoadFail', true);
+    }
+  }, SUB_LOAD_IDLE_MS);
+}
+
+function handleSubtitleProgress(msg, session) {
+  if (session !== subSession || subState !== 'loading') return;
+  if (msg.file && typeof msg.loaded === 'number' && typeof msg.total === 'number' && msg.total > 0) {
+    subProgressFiles.set(msg.file, { loaded: msg.loaded, total: msg.total });
+    let loaded = 0;
+    let total = 0;
+    subProgressFiles.forEach((f) => { loaded += f.loaded; total += f.total; });
+    if (total > 0) subProgressPct = Math.max(subProgressPct, Math.floor((loaded / total) * 100));
+  } else if (typeof msg.progress === 'number') {
+    subProgressPct = Math.max(subProgressPct, Math.floor(msg.progress));
+  }
+  subProgressPct = Math.min(99, subProgressPct);
+  setSubtitleOverlay(subtitleLoadingText(), subProgressPct);
+  updateSubtitleBtn();
+  armSubtitleLoadTimer(session);
+}
+
+function dispatchSubtitleAudio(audio) {
+  if (!subWorker || !subWorkerReady) return;
+  subBusy = true;
+  const id = ++subJobId;
+  try {
+    subWorker.postMessage({ type: 'transcribe', id, audio }, [audio.buffer]);
+  } catch (e) {
+    subBusy = false;
+    failSubtitles('subtitleFail', true);
+  }
+}
+
+function handleSubtitleResult(msg, session) {
+  subBusy = false;
+  if (session !== subSession || subState !== 'on') return;
+  const text = String(msg.text || '').trim();
+  if (text) {
+    setSubtitleOverlay(text);
+    if (subCaptionTimer) clearTimeout(subCaptionTimer);
+    subCaptionTimer = setTimeout(() => {
+      if (subState === 'on') setSubtitleOverlay(S('subtitleListening'));
+    }, 12000);
+  } else {
+    setSubtitleOverlay(S('subtitleListening'));
+  }
+  if (subPendingAudio) {
+    const next = subPendingAudio;
+    subPendingAudio = null;
+    dispatchSubtitleAudio(next);
+  }
+}
+
+function ensureSubtitleWorker(session) {
+  if (subWorker) return subWorker;
+  const worker = new Worker('subtitles-worker.js', { type: 'module' });
+  subWorker = worker;
+  worker.onmessage = (event) => {
+    const msg = event.data || {};
+    if (msg.type === 'progress') {
+      handleSubtitleProgress(msg, session);
+    } else if (msg.type === 'ready') {
+      subWorkerReady = true;
+      if (session !== subSession || subState !== 'loading') return;
+      if (subLoadTimer) { clearTimeout(subLoadTimer); subLoadTimer = null; }
+      subState = 'on';
+      subProgressPct = 100;
+      connectSubtitleCapture();
+      setSubtitleOverlay(S('subtitleListening'));
+      updateSubtitleBtn();
+    } else if (msg.type === 'result') {
+      handleSubtitleResult(msg, session);
+    } else if (msg.type === 'error') {
+      if (session !== subSession) return;
+      failSubtitles(msg.stage === 'load' ? 'subtitleLoadFail' : 'subtitleFail', true);
+    }
+  };
+  worker.onerror = () => {
+    if (session !== subSession) return;
+    failSubtitles(subWorkerReady ? 'subtitleFail' : 'subtitleLoadFail', true);
+  };
+  return worker;
+}
+
+const SUB_WORKLET_CODE = `
+class MahvarehSubtitleCapture extends AudioWorkletProcessor {
+  process(inputs) {
+    const input = inputs[0];
+    if (input && input.length && input[0] && input[0].length) {
+      const frames = input[0].length;
+      const mono = new Float32Array(frames);
+      for (let ch = 0; ch < input.length; ch++) {
+        const data = input[ch];
+        for (let i = 0; i < frames; i++) mono[i] += data[i] / input.length;
+      }
+      this.port.postMessage(mono, [mono.buffer]);
+    }
+    return true;
+  }
+}
+registerProcessor('mahvareh-subtitle-capture', MahvarehSubtitleCapture);
+`;
+
+async function ensureSubtitleAudio() {
+  if (subAudioCtx && subSourceNode && subCaptureNode) {
+    try { await subAudioCtx.resume(); } catch (e) { /* resume retried on tap */ }
+    return;
+  }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) throw new Error('Web Audio unavailable');
+  if (!subAudioCtx) subAudioCtx = new AC({ latencyHint: 'interactive' });
+  if (!subSourceNode) {
+    subSourceNode = subAudioCtx.createMediaElementSource(video);
+    // The audible path. Never disconnected after this point.
+    subSourceNode.connect(subAudioCtx.destination);
+  }
+  if (!subMuteGain) {
+    subMuteGain = subAudioCtx.createGain();
+    subMuteGain.gain.value = 0;
+    subMuteGain.connect(subAudioCtx.destination);
+  }
+  if (!subCaptureNode) {
+    let node = null;
+    if (subAudioCtx.audioWorklet && typeof AudioWorkletNode !== 'undefined'
+        && typeof URL !== 'undefined' && URL.createObjectURL) {
+      try {
+        const blobUrl = URL.createObjectURL(new Blob([SUB_WORKLET_CODE], { type: 'application/javascript' }));
+        try {
+          await subAudioCtx.audioWorklet.addModule(blobUrl);
+        } finally {
+          URL.revokeObjectURL(blobUrl);
+        }
+        node = new AudioWorkletNode(subAudioCtx, 'mahvareh-subtitle-capture', {
+          numberOfInputs: 1,
+          numberOfOutputs: 1,
+          outputChannelCount: [1],
+        });
+        node.port.onmessage = (event) => handleSubtitlePcm(event.data);
+      } catch (e) {
+        node = null; // fall through to ScriptProcessor
+      }
+    }
+    if (!node) {
+      if (typeof subAudioCtx.createScriptProcessor !== 'function') {
+        throw new Error('audio capture unavailable');
+      }
+      node = subAudioCtx.createScriptProcessor(8192, 2, 1);
+      node.onaudioprocess = (event) => {
+        const input = event.inputBuffer;
+        const frames = input.length;
+        const channels = input.numberOfChannels || 1;
+        const mono = new Float32Array(frames);
+        for (let ch = 0; ch < channels; ch++) {
+          const data = input.getChannelData(ch);
+          for (let i = 0; i < frames; i++) mono[i] += data[i] / channels;
+        }
+        handleSubtitlePcm(mono);
+      };
+    }
+    subCaptureNode = node;
+  }
+  try { await subAudioCtx.resume(); } catch (e) { /* checked by caller via state */ }
+}
+
+function connectSubtitleCapture() {
+  if (!subSourceNode || !subCaptureNode || !subMuteGain || subCaptureConnected) return;
+  resetSubtitleBuffer();
+  subSilenceSamples = 0;
+  subHeardAudio = false;
+  subLastVideoTime = null;
+  subLastAdvanceAt = Date.now();
+  subSourceNode.connect(subCaptureNode);
+  subCaptureNode.connect(subMuteGain);
+  subCaptureConnected = true;
+}
+
+// Box-average resample mono PCM to 16 kHz and gently normalize
+// quiet streams (gain capped so noise is not blown up).
+function subtitleDownsample(input, inputRate) {
+  if (!input || !input.length || !inputRate) return new Float32Array(0);
+  const ratio = inputRate / SUB_TARGET_RATE;
+  const outLength = Math.max(1, Math.floor(input.length / ratio));
+  const out = new Float32Array(outLength);
+  let peak = 0;
+  for (let i = 0; i < outLength; i++) {
+    const start = Math.floor(i * ratio);
+    const end = Math.min(input.length, Math.max(start + 1, Math.floor((i + 1) * ratio)));
+    let sum = 0;
+    for (let j = start; j < end; j++) sum += input[j];
+    const v = sum / (end - start);
+    out[i] = v;
+    const a = Math.abs(v);
+    if (a > peak) peak = a;
+  }
+  if (peak > 0 && peak < 0.8) {
+    const gain = Math.min(4, 0.8 / peak);
+    for (let i = 0; i < out.length; i++) out[i] *= gain;
+  }
+  return out;
+}
+
+function subtitleTakeWindow(windowSamples, dropSamples) {
+  const win = new Float32Array(windowSamples);
+  let written = 0;
+  let toDrop = dropSamples;
+  const kept = [];
+  let keptLength = 0;
+  for (const chunk of subPcmChunks) {
+    if (written < windowSamples) {
+      const take = Math.min(chunk.length, windowSamples - written);
+      win.set(chunk.subarray(0, take), written);
+      written += take;
+    }
+    // Everything past the drop point (the overlap tail plus any
+    // overshoot) stays buffered for the next window.
+    if (toDrop > 0) {
+      const skipped = Math.min(chunk.length, toDrop);
+      toDrop -= skipped;
+      if (skipped < chunk.length) {
+        const rest = chunk.slice(skipped);
+        kept.push(rest);
+        keptLength += rest.length;
+      }
+    } else {
+      kept.push(chunk);
+      keptLength += chunk.length;
+    }
+  }
+  subPcmChunks = kept;
+  subPcmLength = keptLength;
+  return win;
+}
+
+function handleSubtitlePcm(chunk) {
+  if (subState !== 'on' || !subAudioCtx || !chunk || !chunk.length) return;
+  const rate = subAudioCtx.sampleRate || 48000;
+  let peak = 0;
+  for (let i = 0; i < chunk.length; i++) {
+    const a = Math.abs(chunk[i]);
+    if (a > peak) peak = a;
+  }
+  const now = Date.now();
+  if (typeof video.currentTime === 'number') {
+    if (subLastVideoTime === null || video.currentTime > subLastVideoTime + 0.05) {
+      subLastVideoTime = video.currentTime;
+      subLastAdvanceAt = now;
+    }
+  }
+  const playing = !!currentChannel && !video.paused && !video.ended
+    && (typeof video.readyState !== 'number' || video.readyState >= 2)
+    && now - subLastAdvanceAt < 1500;
+  if (peak > 1e-7) {
+    subHeardAudio = true;
+    subSilenceSamples = 0;
+  } else if (playing && !subHeardAudio) {
+    subSilenceSamples += chunk.length;
+    if (subSilenceSamples >= SUB_SILENCE_S * rate) {
+      failSubtitles('subtitleNoAudio', false);
+      return;
+    }
+  }
+  subPcmChunks.push(chunk);
+  subPcmLength += chunk.length;
+  const windowSamples = Math.floor(SUB_WINDOW_S * rate);
+  const dropSamples = Math.floor((SUB_WINDOW_S - SUB_OVERLAP_S) * rate);
+  while (subPcmLength >= windowSamples && subState === 'on') {
+    const win = subtitleTakeWindow(windowSamples, dropSamples);
+    let sumSq = 0;
+    for (let i = 0; i < win.length; i++) sumSq += win[i] * win[i];
+    const rms = Math.sqrt(sumSq / win.length);
+    if (rms < SUB_RMS_MIN) continue; // silence/music bed: don't burn inference
+    const audio = subtitleDownsample(win, rate);
+    if (subBusy) subPendingAudio = audio; // latest only
+    else dispatchSubtitleAudio(audio);
+  }
+}
+
+async function toggleSubtitles() {
+  if (subState === 'loading' || subState === 'on') {
+    stopSubtitles();
+    return;
+  }
+  if (!currentChannel || video.paused) {
+    setStatus(S('subtitleNoChannel'), true);
+    return;
+  }
+  if (!subtitleSupported()) {
+    failSubtitles('subtitleUnsupported', false);
+    return;
+  }
+  // Known no-CORS channel: the tap can never get audio, and
+  // crossOrigin would break native playback — honest message
+  // immediately, no model download, no silence wait. (The
+  // button is hidden for these channels; this is the guard for
+  // every other path that lands here.)
+  if (!subtitleCorsKnown()) {
+    failSubtitles('subtitleNoAudio', false, false);
+    return;
+  }
+  const session = ++subSession;
+  subState = 'loading';
+  subProgressPct = subWorkerReady ? 100 : 0;
+  subProgressFiles = new Map();
+  setSubtitleOverlay(subWorkerReady ? S('subtitleListening') : subtitleLoadingText(),
+    subWorkerReady ? null : 0);
+  updateSubtitleBtn();
+  // iOS native HLS: reload the stream in CORS mode so the Web
+  // Audio tap may receive real audio instead of exact zeros.
+  // No-op on the hls.js path. The reload blip overlaps the
+  // model download; a failed CORS load falls back to plain
+  // playback inside reloadSubtitleStream().
+  applySubtitleCrossOrigin();
+  if (session !== subSession || subState !== 'loading') return;
+  try {
+    // Create/resume the audio graph inside the tap gesture so the
+    // context is allowed to run; the capture tap itself connects
+    // only once the model is ready.
+    await ensureSubtitleAudio();
+    if (session !== subSession || subState !== 'loading') return;
+    if (subAudioCtx && subAudioCtx.state && subAudioCtx.state !== 'running') {
+      try { await subAudioCtx.resume(); } catch (e) { /* fall through */ }
+    }
+    if (session !== subSession || subState !== 'loading') return;
+    if (subWorkerReady && subWorker) {
+      subState = 'on';
+      connectSubtitleCapture();
+      setSubtitleOverlay(S('subtitleListening'));
+      updateSubtitleBtn();
+      return;
+    }
+    const worker = ensureSubtitleWorker(session);
+    armSubtitleLoadTimer(session);
+    worker.postMessage({ type: 'load' });
+  } catch (e) {
+    if (session === subSession) failSubtitles('subtitleUnsupported', false);
+  }
+}
+if (subtitleBtn) subtitleBtn.addEventListener('click', () => { toggleSubtitles(); });
+// Once the media-element source exists, the audible channel audio
+// flows through this context even with subtitles off. If the OS
+// suspends it (call, backgrounding), resume on playback so the
+// channel never stays muted because of the subtitle graph.
+video.addEventListener('playing', () => {
+  if (subAudioCtx && subAudioCtx.state && subAudioCtx.state !== 'running') {
+    subAudioCtx.resume().catch(() => {});
+  }
+});
 
 // --- Recording the playing channel ---
 // Records whatever is playing in <video> via video.captureStream()
@@ -2151,7 +3124,7 @@ let audioSwitchedStream = false;
 
 function showAudioOverlay(c) {
   if (!audioOverlay) return;
-  if (audioName) audioName.textContent = c ? c.name : '';
+  if (audioName) audioName.textContent = c ? displayChannelName(c) : '';
   if (audioLogo) {
     if (c && c.logo) { audioLogo.src = c.logo; audioLogo.hidden = false; }
     else audioLogo.hidden = true;
@@ -2190,7 +3163,10 @@ function setAudioOnly(on) {
       updateQualityBtn();
       setStatus(S('playing'));
       resetPlayer();
-      loadStream(currentChannel.url, playSeq);
+      // Restore the master — through the proxy if this play is proxied
+      // (rendition/variant URLs parsed from the proxied playlist are
+      // already proxied; the master URL is not).
+      loadStream(proxyMode ? proxiedUrl(currentChannel.url) : currentChannel.url, playSeq);
     }
   }
 }
@@ -2508,10 +3484,12 @@ async function fetchQualityLevels(masterUrl, seq) {
   if (seq === playSeq) updateQualityBtn();
 }
 
-// The fail handler of the current play() — loadStream routes its
-// errors through it, so a variant reload fails exactly like the
-// original play (same message, same «منبع دیگه» button).
+// The fail/playing handlers of the current play() — loadStream
+// routes its errors through them, so a variant reload fails (and
+// recovers) exactly like the original play (same message, same
+// «منبع دیگه» button).
 let currentFail = null;
+let currentPlaying = null;
 
 // Loads a stream URL into the <video> element — native HLS on iOS,
 // hls.js elsewhere, direct otherwise. Shared by play() (the master
@@ -2528,21 +3506,142 @@ function preferNativeHls() {
   } catch (e) { /* no navigator */ }
   return false;
 }
+// --- Per-load event attribution ---
+// beginLoad() installs the element's error/playing handlers BEFORE
+// the new resource is assigned, tagged with this load's token. An
+// error event is only accepted once THIS load has actually begun
+// (its loadstart fired — media events dispatch in queue order, so a
+// stale error queued by the previous channel/reset arrives first
+// and is ignored), or when the element is already in the terminal
+// no-source state for exactly this URL (a genuine failure that
+// somehow beat loadstart). Without this, one dead channel's queued
+// error landed on every channel selected afterwards.
+function normalizedMediaUrl(url) {
+  try { return new URL(url, location.href).href; } catch (e) { return String(url || ''); }
+}
+function isActiveLoad(load) {
+  return !!load && activeLoad === load && load.seq === playSeq;
+}
+function failLoad(load, msg) {
+  if (isActiveLoad(load) && currentFail) currentFail(msg);
+}
+function armLoadOnLoadStart(load) {
+  if (load.onLoadStart && video.removeEventListener) {
+    video.removeEventListener('loadstart', load.onLoadStart);
+  }
+  load.onLoadStart = () => {
+    if (video.removeEventListener) video.removeEventListener('loadstart', load.onLoadStart);
+    if (activeLoad === load) load.armed = true;
+  };
+  if (video.addEventListener) video.addEventListener('loadstart', load.onLoadStart);
+}
+function beginLoad(url, seq, nativeSrc, failMsg) {
+  if (activeLoad && activeLoad.onLoadStart && video.removeEventListener) {
+    video.removeEventListener('loadstart', activeLoad.onLoadStart);
+  }
+  const load = {
+    id: ++loadSeq,
+    seq,
+    url: normalizedMediaUrl(url),
+    nativeSrc: !!nativeSrc,
+    failMsg,
+    armed: false,
+    onLoadStart: null,
+  };
+  activeLoad = load;
+  armLoadOnLoadStart(load);
+  video.onplaying = () => {
+    if (!isActiveLoad(load)) return;
+    // A stale 'playing' from the previous channel must not clear
+    // this channel's state before it has even started loading.
+    if (!load.armed && video.readyState < 3) return;
+    load.armed = true;
+    if (currentPlaying) currentPlaying();
+  };
+  video.onerror = () => {
+    if (!isActiveLoad(load)) return;
+    if (!load.armed) {
+      const terminalForThisUrl = !!video.error && video.networkState === 3
+        && (!load.nativeSrc
+          || normalizedMediaUrl(video.currentSrc || video.src) === load.url);
+      if (!terminalForThisUrl) return; // stale error from the previous load
+    }
+    failLoad(load, load.failMsg);
+  };
+  return load;
+}
+
+// Native playback attempt with a watchdog: set video.src directly
+// (the browser's own HLS stack is not bound by CORS) and judge the
+// outcome — 'playing' (or buffered data by the deadline) is success;
+// an error event (play()'s onerror), a play() rejection, or
+// NATIVE_ATTEMPT_TIMEOUT_MS without progress is failure, routed to
+// the fail panel ([VLC] [منبع دیگه] [گزارش] for no-CORS channels).
+// Used for known no-CORS streams on Android/desktop and as the
+// one-shot fallback when hls.js dies on a network error.
+function startNativeAttempt(url, seq, failMsg, load) {
+  clearNativeAttempt();
+  const attempt = { timer: null };
+  nativeAttempt = attempt;
+  const onPlaying = () => {
+    if (video.removeEventListener) video.removeEventListener('playing', onPlaying);
+    if (nativeAttempt === attempt && isActiveLoad(load)) clearNativeAttempt();
+  };
+  if (video.addEventListener) video.addEventListener('playing', onPlaying);
+  attempt.timer = setTimeout(() => {
+    if (video.removeEventListener) video.removeEventListener('playing', onPlaying);
+    if (nativeAttempt === attempt) nativeAttempt = null;
+    if (!isActiveLoad(load)) return;
+    // Enough data buffered = the stream works, even if the user
+    // paused before 'playing' fired.
+    if (video.readyState >= 3) return;
+    failLoad(load, failMsg);
+  }, NATIVE_ATTEMPT_TIMEOUT_MS);
+  video.src = url;
+  video.load();
+  video.play().catch(() => {
+    if (!isActiveLoad(load)) return;
+    clearNativeAttempt();
+    failLoad(load, failMsg);
+  });
+}
+
 function loadStream(url, seq) {
   currentStreamUrl = url;
-  const isHls = url.toLowerCase().includes('.m3u8');
-  const failShort = () => { if (currentFail) currentFail(S('playFailShort')); };
+  clearNativeAttempt();
+  // proxyMode: the URL is a /p?u=… wrapper — still HLS underneath,
+  // and isNoCorsUrl() is false for it (Worker host), so hls.js
+  // plays it with full data access.
+  const isHls = url.toLowerCase().includes('.m3u8') || proxyMode;
+  const noCors = isNoCorsUrl(url);
   // Native HLS only where hls.js cannot run, or on Apple devices
   // (iOS Safari / WKWebView). Android Chrome and recent desktop Chrome
   // also answer canPlayType('…mpegurl') with "maybe", but native HLS
   // there gives the recorder no hls.js fragments to anchor on and a
   // capture stream that is often blocked — the recording then came
   // from the live edge, ~15-30s away from the picture. hls.js first
-  // on those browsers; if hls.js cannot load the stream (no CORS)
-  // the ERROR handler below falls back to native playback.
+  // on those browsers for CORS streams; known no-CORS streams skip
+  // hls.js entirely (it can never read them) and go straight to the
+  // native attempt, and if hls.js cannot load an unknown stream the
+  // ERROR handler below falls back to native playback once.
   const nativeOk = isHls && !!video.canPlayType('application/vnd.apple.mpegurl');
   const hlsJsOk = isHls && window.Hls && window.Hls.isSupported();
-  if (nativeOk && (!hlsJsOk || preferNativeHls())) {
+  const useNativeAttempt = noCors && nativeOk && !preferNativeHls();
+  const useNative = !useNativeAttempt && nativeOk && (!hlsJsOk || preferNativeHls());
+  const useHls = !useNativeAttempt && !useNative && hlsJsOk;
+  // Token + handlers first, resource second: a stale error queued
+  // by the previous channel can then be told apart from this
+  // channel's own failure (see beginLoad).
+  const load = beginLoad(url, seq, !useHls,
+    noCors && !proxyMode && !preferNativeHls() ? S('nativeFail') : S('playFail'));
+  const failShort = () => failLoad(load, S('playFailShort'));
+  if (useNativeAttempt) {
+    // Android / desktop native attempt for a no-CORS stream (e.g.
+    // GEM Series on cp12): the browser's own player may just play
+    // it, like iOS does. Quality/recording/subtitles stay hidden
+    // for this path (play() handles that) — no data access.
+    startNativeAttempt(url, seq, S('nativeFail'), load);
+  } else if (useNative) {
     // iOS Safari / WKWebView: native HLS needs NO CORS header, so
     // streams without Access-Control-Allow-Origin (e.g. GEM on
     // abntv.live) play here while hls.js would refuse them. Native
@@ -2550,29 +3649,36 @@ function loadStream(url, seq) {
     video.src = url;
     video.load();
     video.play().catch(failShort);
-  } else if (hlsJsOk) {
+  } else if (useHls) {
     hls = new window.Hls({ maxBufferLength: 30 });
     const inst = hls;
     hls.loadSource(url);
     hls.attachMedia(video);
     hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
-      if (seq !== playSeq) return;
+      if (!isActiveLoad(load)) return;
       video.play().catch(() => {});
     });
     hls.on(window.Hls.Events.ERROR, (_e, data) => {
-      if (data.fatal && seq === playSeq) {
+      if (data.fatal && isActiveLoad(load)) {
         // hls.js could not load it (typically a stream without CORS)
         // but the browser can play HLS natively: try that once.
         if (nativeOk && !inst._nativeTried && (!data.type || data.type === window.Hls.ErrorTypes.NETWORK_ERROR)) {
           inst._nativeTried = true;
           try { inst.destroy(); } catch (e) { /* already dead */ }
           if (hls === inst) hls = null;
-          video.src = url;
-          video.load();
-          video.play().catch(failShort);
+          // Same load, new resource assignment: re-arm so an error
+          // queued by the hls.js attempt cannot fail the native one.
+          load.nativeSrc = true;
+          load.armed = false;
+          load.failMsg = S('playFail');
+          armLoadOnLoadStart(load);
+          startNativeAttempt(url, seq, S('playFail'), load);
           return;
         }
-        if (currentFail) currentFail(S('playFail'));
+        // Known no-CORS stream with no native HLS to attempt (e.g. a
+        // favorite opened on Firefox): the fail panel's VLC button
+        // is the way out, so say so.
+        failLoad(load, noCors ? S('nativeFail') : S('playFail'));
         // Don't leave a dead instance attached to the video element.
         try { inst.destroy(); } catch (e) { /* already dead */ }
         if (hls === inst) hls = null;
@@ -2589,13 +3695,18 @@ function cycleQuality() {
   if (qualityLevels.length <= 1 || !currentChannel) return;
   // Changing the stream variant ends any in-progress recording.
   if (recIsActive()) stopRecording('change');
+  onSubtitleChannelChange();
   if (audioOnly) { audioOnly = false; audioSwitchedStream = false; hideAudioOverlay(); if (audioBtn) audioBtn.classList.remove('on'); }
   qualitySel = (qualitySel + 1) % (qualityLevels.length + 1);
   updateQualityBtn();
   // Reload the player with the chosen variant (or the master URL
   // for Auto). A variant playlist is single-bitrate, so it plays
   // fine on any player — native HLS included.
-  const url = qualitySel === 0 ? currentChannel.url : qualityLevels[qualitySel - 1].url;
+  // Variant URLs come from the (possibly proxied) master playlist,
+  // so they are already proxied; Auto reloads the master itself.
+  const url = qualitySel === 0
+    ? (proxyMode ? proxiedUrl(currentChannel.url) : currentChannel.url)
+    : qualityLevels[qualitySel - 1].url;
   setStatus(S('playing'));
   resetPlayer();
   loadStream(url, playSeq);
@@ -2606,19 +3717,39 @@ function play(c, keepTried) {
   // A new channel ends any in-progress recording (its part is downloaded).
   if (recIsActive()) stopRecording('change');
   currentChannel = c;
+  onSubtitleChannelChange();
   // Fresh tap on a channel starts a new attempt set; «منبع دیگه»
-  // keeps the tried list so it never replays a dead stream.
+  // keeps the tried list so it never replays a dead stream. A fresh
+  // tap also clears any proxy choice — direct playback first,
+  // always (quota protection); playViaProxy() re-enters with
+  // keepTried and proxyForUrl set to this channel.
   if (keepTried) triedUrls.add(c.url);
-  else triedUrls = new Set([c.url]);
+  else { triedUrls = new Set([c.url]); proxyForUrl = ''; }
+  proxyMode = !!PROXY_BASE && proxyForUrl === c.url;
   failActionsEl.hidden = true;
   nowPlayingEl.hidden = false;
-  npNameEl.textContent = c.name;
+  npNameEl.textContent = displayChannelName(c);
   npGroupEl.textContent = c.group || '';
   favBtn.textContent = favorites.has(c.id) ? '★' : '☆';
   favBtn.classList.toggle('fav', favorites.has(c.id));
   idleOverlay.hidden = true;
   fsBtn.hidden = false;
   setStatus(S('playing'));
+  // Tool visibility for this channel: no-CORS streams play through
+  // the native player (or VLC) with no JavaScript data access, so
+  // recording + live subtitles cannot work and hide, while the VLC
+  // button appears. Embed channels hide all three (the iframe owns
+  // playback). CORS channels are unchanged. A proxied no-CORS
+  // stream HAS data access (Worker re-serves with CORS *), so it
+  // behaves exactly like a CORS channel.
+  const noCors = isNoCorsUrl(c.url);
+  const dataAccess = !noCors || proxyMode;
+  const isEmbed = !!channelEmbedUrl(c);
+  if (vlcBtn) vlcBtn.hidden = !noCors || proxyMode || isEmbed;
+  if (recBtn) recBtn.hidden = !dataAccess || isEmbed;
+  if (subtitleBtn) subtitleBtn.hidden = !dataAccess || isEmbed;
+  if (pipBtn) pipBtn.hidden = !PIP_SUPPORTED || isEmbed;
+  if (audioBtn) audioBtn.hidden = isEmbed;
   pushHistory(c);
   // Fresh channel: audio-only resets; radio stations show the
   // logo overlay by default (there is no picture to watch).
@@ -2633,32 +3764,69 @@ function play(c, keepTried) {
   resetPlayer();
   const url = c.url;
   const isHls = url.toLowerCase().includes('.m3u8');
+  // Dormant iframe embed: the network's official player page owns
+  // playback; no stream is loaded into the video element.
+  if (isEmbed) {
+    currentFail = null;
+    currentPlaying = null;
+    hideAudioOverlay();
+    showEmbedPlayer(c);
+    setStatus(S('nowPlaying') + c.name);
+    document.getElementById('playerBox').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
   // Only the newest play may show a failure: a stale error from the
-  // previous stream must not blank the current one.
+  // previous stream must not blank the current one. The failure is
+  // also shown once per attempt — duplicate error events from the
+  // same dead stream must not re-run the teardown; a later
+  // successful 'playing' (e.g. the user taps the native play
+  // button) re-arms it for a genuine later failure.
+  let failed = false;
   const fail = (msg) => {
-    if (seq !== playSeq) return;
+    if (seq !== playSeq || failed) return;
+    failed = true;
+    clearNativeAttempt();
     if (recIsActive()) stopRecording('error');
+    // No restore reload: playback just failed; reloading here
+    // would resurrect the stream behind the failure panel.
+    if (subState === 'loading' || subState === 'on') stopSubtitles(false);
     if (pseudoFs) exitPseudoFullscreen();
     hideAudioOverlay();
     idleOverlay.hidden = false;
     fsBtn.hidden = true;
     setStatus(msg, true);
-    // On failure only: show the «منبع دیگه» button — another source
-    // for the same channel, if the client-side search finds one.
+    // On failure only: show the failure panel — «منبع دیگه» (another
+    // source for the same channel, if the client-side search finds
+    // one), plus [پخش با پروکسی] (only when the proxy Worker is
+    // deployed and this attempt was not already proxied), [VLC] and
+    // [گزارش] for no-CORS channels, whose last in-app chance
+    // (native playback) just failed.
+    if (proxyFailBtn) proxyFailBtn.hidden = !(PROXY_BASE && noCors && !proxyMode);
+    if (vlcFailBtn) vlcFailBtn.hidden = !noCors;
+    if (reportFailBtn) reportFailBtn.hidden = !noCors;
     failActionsEl.hidden = false;
   };
   currentFail = fail;
-  loadStream(url, seq);
-  // Learn the stream's quality variants in the background (the
-  // button appears once the master playlist answers, if it has 2+
-  // variants). Non-HLS URLs have no master playlist to parse.
-  if (isHls) fetchQualityLevels(url, seq);
-  video.onplaying = () => {
+  currentPlaying = () => {
     if (seq !== playSeq) return;
+    failed = false;
     failActionsEl.hidden = true;
+    idleOverlay.hidden = true;
+    fsBtn.hidden = false;
     setStatus(S('nowPlaying') + c.name);
   };
-  video.onerror = () => fail(S('playFail'));
+  const streamUrl = proxyMode ? proxiedUrl(url) : url;
+  // Handlers are installed inside loadStream (beginLoad), before
+  // the resource is assigned — assigning video.onerror here, after
+  // the load had already started, is what let the previous
+  // channel's queued error land on this channel.
+  loadStream(streamUrl, seq);
+  // Learn the stream's quality variants in the background (the
+  // button appears once the master playlist answers, if it has 2+
+  // variants). Non-HLS URLs have no master playlist to parse, and a
+  // no-CORS master playlist can never be fetched directly — skip
+  // both. A proxied master playlist fetches fine (CORS *).
+  if (isHls && dataAccess) fetchQualityLevels(streamUrl, seq);
   document.getElementById('playerBox').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
@@ -2748,7 +3916,7 @@ async function tryAlternate() {
 
 function toggleFav(c) {
   if (favorites.has(c.id)) favorites.delete(c.id);
-  else favorites.set(c.id, { id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url });
+  else favorites.set(c.id, { id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url, embed: c.embed || null });
   if (currentChannel && currentChannel.id === c.id) {
     favBtn.textContent = favorites.has(c.id) ? '★' : '☆';
   }
@@ -2758,7 +3926,6 @@ function toggleFav(c) {
 
 async function loadFeed() {
   setStatus(S('loading'));
-  listEl.innerHTML = '';
   countEl.textContent = '';
   feedTotal = 0;
   renderedCount = 0;
@@ -2767,17 +3934,30 @@ async function loadFeed() {
     if (currentFeed === 'fav') {
       channels = [...favorites.values()];
       feedTotal = channels.length;
+      feedPhase = 'ready';
       setStatus(channels.length ? '' : S('noFav'));
       renderList();
       return;
     }
+    if (!isFeedFresh(currentFeed)) {
+      // Uncached feed: clear the old rows and show the skeleton
+      // loader until the fetch lands. Cached feeds skip this so
+      // switching back to them never flashes placeholders.
+      feedPhase = 'loading';
+      channels = [];
+      renderList();
+    }
     const rows = await getFeedRows(currentFeed);
     channels = visibleRows(rows);
     feedTotal = channels.length;
+    feedPhase = 'ready';
     setStatus(channels.length ? '' : S('noChannels'));
     renderList();
   } catch (e) {
+    feedPhase = 'error';
+    channels = [];
     setStatus(S('loadFail'), true);
+    renderList();
   }
 }
 
@@ -2792,7 +3972,7 @@ altBtn.addEventListener('click', () => { tryAlternate(); });
 // No backend to receive reports: the button opens the bot's support
 // chat (still running on tgcloud, unaffected) so the user can send
 // the channel name there.
-reportBtn.addEventListener('click', () => {
+function openReport() {
   if (!currentChannel) return;
   const url = 'https://t.me/watch_satellite_tv_bot';
   try {
@@ -2800,7 +3980,9 @@ reportBtn.addEventListener('click', () => {
     else window.open(url, '_blank');
   } catch (e) { window.open(url, '_blank'); }
   setStatus(S('reportHint'));
-});
+}
+reportBtn.addEventListener('click', openReport);
+if (reportFailBtn) reportFailBtn.addEventListener('click', openReport);
 searchEl.addEventListener('input', () => {
   query = searchEl.value;
   // Search always runs across ALL feeds (debounced, client-side);
@@ -2809,11 +3991,14 @@ searchEl.addEventListener('input', () => {
   const q = query.trim();
   if (q.length < 2) {
     allResults = [];
+    searchPhase = 'ready';
     setStatus('');
     renderList();
     return;
   }
   setStatus(S('searching'));
+  searchPhase = 'loading';
+  renderList();
   const seq = ++searchSeq;
   searchTimer = setTimeout(async () => {
     try {
@@ -2826,11 +4011,14 @@ searchEl.addEventListener('input', () => {
       });
       if (seq !== searchSeq) return;
       allResults = res;
+      searchPhase = 'ready';
       setStatus(allResults.length ? '' : S('empty'));
       renderList();
     } catch (e) {
       if (seq !== searchSeq) return;
+      searchPhase = 'error';
       setStatus(S('loadFail'), true);
+      renderList();
     }
   }, 300);
 });
@@ -2892,6 +4080,29 @@ function showInstallModal(title, steps, note) {
 function hideInstallModal() { if (installModal) installModal.hidden = true; }
 if (installModalClose) installModalClose.addEventListener('click', hideInstallModal);
 if (installModal) installModal.addEventListener('click', (e) => { if (e.target === installModal) hideInstallModal(); });
+
+// Android hardware Back (Capacitor shell): MainActivity asks the
+// page first; return true when a step back was taken (fullscreen ->
+// inline, install modal -> closed, search -> feed), false at the
+// root so Android exits the app.
+window.__mahvarehHandleBack = function () {
+  if (pseudoFs) { exitPseudoFullscreen(); return true; }
+  if (document.fullscreenElement && document.exitFullscreen) {
+    try { document.exitFullscreen(); } catch (e) { /* already out */ }
+    return true;
+  }
+  if (installModal && !installModal.hidden) { hideInstallModal(); return true; }
+  if (query) {
+    query = '';
+    if (searchEl) searchEl.value = '';
+    allResults = [];
+    searchPhase = 'ready';
+    setStatus('');
+    renderList();
+    return true;
+  }
+  return false;
+};
 function handleInstallDeepLink() {
   if (!installMode) return;
   // Clean the URL so a refresh doesn't re-trigger the install flow.
@@ -2911,7 +4122,7 @@ function handleInstallDeepLink() {
   applyLang(detectLang());
   handleInstallDeepLink();
   sendEvent('app_open');
-  await loadHidden();
+  await Promise.all([loadHidden(), loadQualityMap()]);
   await loadFavorites();
   await loadFeed();
   if (deepLinkChannel) {

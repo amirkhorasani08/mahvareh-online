@@ -9,7 +9,8 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="ماهواره آنلاین">
+  <meta name="apple-mobile-web-app-title" content="Mahvareh Online">
+  <link rel="icon" type="image/png" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
   <!-- Fully static build (2026-12-01): no backend, no /api, no Telegram
        Serverless. The app fetches the public playlists directly in the
@@ -24,9 +25,6 @@
   <script src="telegram-web-app.js"></script>
   <script src="hls.min.js"></script>
   <script src="data.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -48,6 +46,12 @@
     <section class="player" id="playerBox">
       <div class="video-wrap">
         <video id="video" controls controlslist="nofullscreen" playsinline preload="none"></video>
+        <!-- Dormant iframe-embed mechanism: only used if a channel row
+             ever carries an embed URL (official player page). No
+             current channel does, so this stays hidden. -->
+        <iframe id="embedFrame" class="embed-frame" title="player" hidden
+          allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen
+          referrerpolicy="no-referrer"></iframe>
         <div class="idle-overlay" id="idleOverlay">
           <span class="big-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></span>
           <span class="idle-text" id="idleText">برای تماشا، یه شبکه رو انتخاب کن</span>
@@ -58,23 +62,51 @@
           <span class="audio-name" id="audioName"></span>
           <span class="audio-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
         </div>
+        <!-- Live subtitles (prototype): text is Persian by design,
+             whatever the UI language. Nothing for this feature is
+             loaded until the button below is tapped. -->
+        <div class="subtitle-overlay" id="subtitleOverlay" dir="rtl" lang="fa" aria-live="polite" hidden>
+          <span class="subtitle-text" id="subtitleText"></span>
+          <span class="subtitle-progress" id="subtitleProgress" hidden><i id="subtitleProgressBar"></i></span>
+        </div>
       </div>
       <div class="now-playing" id="nowPlaying" hidden>
-        <span class="np-name" id="npName"></span>
-        <span class="np-group" id="npGroup"></span>
-        <button type="button" class="icon-btn" id="favBtn" aria-label="علاقه‌مندی">☆</button>
-        <button type="button" class="quality-btn" id="qualityBtn" hidden></button>
-        <button type="button" class="quality-btn tool-btn" id="audioBtn"></button>
-        <button type="button" class="quality-btn tool-btn" id="pipBtn" hidden></button>
-        <button type="button" class="quality-btn tool-btn" id="sleepBtn"></button>
-        <button type="button" class="quality-btn tool-btn" id="shareBtn"></button>
-        <button type="button" class="quality-btn tool-btn rec-btn" id="recBtn"></button>
+        <div class="np-head">
+          <span class="np-name" id="npName"></span>
+          <span class="np-group" id="npGroup"></span>
+        </div>
+        <!-- Control bar: two justified rows of equal-width pills (see
+             .np-tools in styles.css). DOM order puts the short labels
+             (star, quality, sleep, PiP) in row 1 and the longer ones
+             (audio-only, share, record, live subtitles) in row 2.
+             The VLC button only appears for no-CORS channels (where
+             record/subtitles hide — no data access), so the visible
+             count stays at 8 and the rows stay 4+4. -->
+        <div class="np-tools">
+          <button type="button" class="icon-btn" id="favBtn" aria-label="علاقه‌مندی">☆</button>
+          <button type="button" class="quality-btn" id="qualityBtn" hidden></button>
+          <button type="button" class="quality-btn tool-btn" id="sleepBtn"></button>
+          <button type="button" class="quality-btn tool-btn" id="pipBtn" hidden></button>
+          <button type="button" class="quality-btn tool-btn" id="audioBtn"></button>
+          <button type="button" class="quality-btn tool-btn" id="shareBtn"></button>
+          <button type="button" class="quality-btn tool-btn rec-btn" id="recBtn"></button>
+          <button type="button" class="quality-btn tool-btn subtitle-btn" id="subtitleBtn" aria-pressed="false"></button>
+          <button type="button" class="quality-btn tool-btn vlc-btn" id="vlcBtn" hidden></button>
+        </div>
         <button type="button" class="report-btn" id="reportBtn">پخش نمی‌شه؟ گزارش بده</button>
       </div>
       <p class="np-epg" id="npEpg" hidden></p>
       <p class="status" id="status">یه شبکه رو از لیست پایین انتخاب کن 👇</p>
+      <!-- Failure panel: «منبع دیگه» always; for no-CORS channels also
+           [پخش با پروکسی] (only once the proxy Worker is deployed
+           and PROXY_BASE is set in app.js), [VLC] and [گزارش], since
+           native playback was the last in-app chance for those
+           streams. -->
       <div class="fail-actions" id="failActions" hidden>
+        <button type="button" class="fail-btn" id="proxyFailBtn" hidden></button>
+        <button type="button" class="fail-btn" id="vlcFailBtn" hidden></button>
         <button type="button" class="fail-btn" id="altBtn"></button>
+        <button type="button" class="fail-btn" id="reportFailBtn" hidden></button>
       </div>
     </section>
 
