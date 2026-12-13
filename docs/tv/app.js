@@ -265,6 +265,8 @@ const qualityBtn = document.getElementById('qualityBtn');
 const backBtn = document.getElementById('backBtn');
 const exitBtn = document.getElementById('exitBtn');
 const sleepBtn = document.getElementById('sleepBtn');
+const playBtn = document.getElementById('playBtn');
+const fsBtn = document.getElementById('fsBtn');
 const npEpgEl = document.getElementById('npEpg');
 const audioOverlay = document.getElementById('audioOverlay');
 const audioLogo = document.getElementById('audioLogo');
@@ -347,6 +349,8 @@ let tileEls = [];
 
 function playerBtns() {
   const out = [];
+  if (playBtn) out.push(playBtn);
+  if (fsBtn) out.push(fsBtn);
   if (!altBtn.hidden) out.push(altBtn);
   out.push(favBtn);
   if (qualityBtn && !qualityBtn.hidden) out.push(qualityBtn);
@@ -486,7 +490,9 @@ function activateFocused() {
     return;
   }
   if (focusZone === 'player') {
-    if (el === altBtn) tryAlternate();
+    if (el === playBtn) togglePlayPause();
+    else if (el === fsBtn) toggleFullscreen();
+    else if (el === altBtn) tryAlternate();
     else if (el === favBtn) { if (currentChannel) toggleFav(currentChannel); }
     else if (el === qualityBtn) cycleQuality();
     else if (el === sleepBtn) cycleSleep();
@@ -538,6 +544,17 @@ function onKey(e) {
     }
     return;
   }
+  if (playerOpen && fsActive() && barHidden) {
+    // Full screen with the bar hidden: the first key only brings the
+    // bar back (Back still leaves full screen below).
+    if (k !== 'Escape' && k !== 'Backspace' && k !== 'BrowserBack') {
+      showBarTemporarily(); if (e.preventDefault) e.preventDefault(); return;
+    }
+  }
+  if (playerOpen) showBarTemporarily();
+  if (playerOpen && (k === 'MediaPlayPause' || k === ' ' || kc === 179 || kc === 10252)) { togglePlayPause(); if (e.preventDefault) e.preventDefault(); return; }
+  if (playerOpen && (k === 'MediaPlay' || kc === 415)) { if (video.paused) togglePlayPause(); if (e.preventDefault) e.preventDefault(); return; }
+  if (playerOpen && (k === 'MediaPause' || kc === 19)) { if (!video.paused) togglePlayPause(); if (e.preventDefault) e.preventDefault(); return; }
   if (k === 'ArrowLeft') { moveFocus('left'); if (e.preventDefault) e.preventDefault(); }
   else if (k === 'ArrowRight') { moveFocus('right'); if (e.preventDefault) e.preventDefault(); }
   else if (k === 'ArrowUp') { moveFocus('up'); if (e.preventDefault) e.preventDefault(); }
@@ -545,7 +562,8 @@ function onKey(e) {
   else if (k === 'Enter' || k === 'NumpadEnter') { activateFocused(); if (e.preventDefault) e.preventDefault(); }
   else if (k === 'Escape' || k === 'Backspace' || k === 'BrowserBack') {
     // One step back at a time: player -> grid, search -> feed.
-    if (playerOpen) { exitPlayer(); if (e.preventDefault) e.preventDefault(); }
+    if (playerOpen && fsActive()) { exitFullscreen(); if (e.preventDefault) e.preventDefault(); }
+    else if (playerOpen) { exitPlayer(); if (e.preventDefault) e.preventDefault(); }
     else if (searchQuery) { clearSearch(); if (e.preventDefault) e.preventDefault(); }
   }
 }
@@ -672,6 +690,7 @@ function setPlayerStatus(text, isError) {
 }
 
 function applyLang(l) {
+  setTimeout(() => { try { updatePlayBtn(); updateFsBtn(); } catch (e) { /* not ready */ } }, 0);
   if (!I18N[l]) l = 'fa';
   lang = l;
   document.documentElement.lang = l;
@@ -1280,6 +1299,7 @@ function openPlayer() {
 
 function exitPlayer() {
   if (!playerOpen) return;
+  if (fsActive()) exitFullscreen();
   playerOpen = false;
   resetPlayer();
   if (audioOverlay) audioOverlay.hidden = true;
@@ -1759,6 +1779,8 @@ altBtn.addEventListener('click', () => { tryAlternate(); });
 favBtn.addEventListener('click', () => { if (currentChannel) toggleFav(currentChannel); });
 qualityBtn.addEventListener('click', () => { cycleQuality(); });
 backBtn.addEventListener('click', () => { exitPlayer(); });
+if (playBtn) playBtn.addEventListener('click', () => { togglePlayPause(); });
+if (fsBtn) fsBtn.addEventListener('click', () => { toggleFullscreen(); });
 exitBtn.addEventListener('click', () => { exitPlayer(); });
 if (langSelect) {
   langSelect.addEventListener('change', () => {
@@ -1783,3 +1805,89 @@ function detectLang() {
   renderChips();
   await loadFeed();
 })();
+
+
+// --- Play/pause and full screen (fork addition) ---
+// TV browsers (LG webOS, Samsung, Android TV) show the page inside
+// their own window chrome; the Fullscreen API removes it. Where the
+// API is missing or refused, a CSS full screen hides the player bar
+// instead. In either mode the bar auto-hides and any remote key
+// brings it back.
+const TVX = {
+  fa: { pause: '⏸ توقف', play: '▶ پخش', fs: '⛶ تمام صفحه', fsExit: '⛶ خروج از تمام صفحه' },
+  en: { pause: '⏸ Pause', play: '▶ Play', fs: '⛶ Full screen', fsExit: '⛶ Exit full screen' },
+  ar: { pause: '⏸ إيقاف', play: '▶ تشغيل', fs: '⛶ ملء الشاشة', fsExit: '⛶ إنهاء ملء الشاشة' },
+  zh: { pause: '⏸ 暂停', play: '▶ 播放', fs: '⛶ 全屏', fsExit: '⛶ 退出全屏' },
+  ru: { pause: '⏸ Пауза', play: '▶ Играть', fs: '⛶ Во весь экран', fsExit: '⛶ Выйти' },
+};
+function TS(k) { return (TVX[lang] && TVX[lang][k]) || TVX.fa[k]; }
+let pseudoFs = false;
+let barHidden = false;
+let barTimer = 0;
+function nativeFsEl() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+function fsActive() { return !!nativeFsEl() || pseudoFs; }
+function updatePlayBtn() {
+  if (!playBtn) return;
+  playBtn.textContent = video.paused ? TS('play') : TS('pause');
+}
+function updateFsBtn() {
+  if (!fsBtn) return;
+  fsBtn.textContent = fsActive() ? TS('fsExit') : TS('fs');
+  playerOverlay.classList.toggle('tv-full', fsActive());
+  if (fsActive()) scheduleBarHide(); else showBar();
+}
+function showBar() {
+  clearTimeout(barTimer);
+  barHidden = false;
+  playerOverlay.classList.remove('bar-hidden');
+}
+function scheduleBarHide() {
+  clearTimeout(barTimer);
+  barTimer = setTimeout(() => {
+    if (playerOpen && fsActive() && !video.paused) { barHidden = true; playerOverlay.classList.add('bar-hidden'); }
+  }, 5000);
+}
+function showBarTemporarily() {
+  showBar();
+  if (fsActive()) scheduleBarHide();
+}
+function togglePlayPause() {
+  if (!currentChannel) return;
+  if (video.paused) {
+    const p = video.play();
+    if (p && p.catch) p.catch(() => {});
+  } else {
+    video.pause();
+  }
+  updatePlayBtn();
+  showBarTemporarily();
+}
+function toggleFullscreen() {
+  if (fsActive()) { exitFullscreen(); return; }
+  const el = document.documentElement;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen || el.webkitRequestFullScreen;
+  let done = false;
+  if (req) {
+    try {
+      const r = req.call(el);
+      done = true;
+      if (r && r.catch) r.catch(() => { pseudoFs = true; updateFsBtn(); });
+    } catch (e) { done = false; }
+  }
+  if (!done) { pseudoFs = true; updateFsBtn(); }
+}
+function exitFullscreen() {
+  if (nativeFsEl()) {
+    const ex = document.exitFullscreen || document.webkitExitFullscreen || document.webkitCancelFullScreen;
+    try { const r = ex && ex.call(document); if (r && r.catch) r.catch(() => {}); } catch (e) { /* ignore */ }
+  }
+  pseudoFs = false;
+  updateFsBtn();
+}
+document.addEventListener('fullscreenchange', updateFsBtn);
+document.addEventListener('webkitfullscreenchange', updateFsBtn);
+video.addEventListener('play', updatePlayBtn);
+video.addEventListener('pause', () => { updatePlayBtn(); showBar(); });
+video.addEventListener('playing', () => { updatePlayBtn(); if (fsActive()) scheduleBarHide(); });
+updatePlayBtn();
+updateFsBtn();
