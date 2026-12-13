@@ -8,10 +8,10 @@
 
 | Platform | Link |
 | --- | --- |
-| 📱 Android phone and tablet (APK) | [mahvareh-online.apk](https://github.com/amirkhorasani08/mahvareh-online/releases/latest/download/mahvareh-online.apk) |
-| 📺 Android TV, Google TV, Mi Box, Fire TV (APK) | [mahvareh-tv.apk](https://github.com/amirkhorasani08/mahvareh-online/releases/latest/download/mahvareh-tv.apk) |
-| 🌐 Web app (install on any phone or PC) | [https://amirkhorasani08.github.io/mahvareh-online/app/](https://amirkhorasani08.github.io/mahvareh-online/app/) |
-| 🖥️ TV web app (smart TV browser) | [https://amirkhorasani08.github.io/mahvareh-online/tv/](https://amirkhorasani08.github.io/mahvareh-online/tv/) |
+| 📱 Android phone and tablet (APK) | [online-satellite.apk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite.apk) |
+| 📺 Android TV, Google TV, Mi Box, Fire TV (APK) | [online-satellite-tv.apk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite-tv.apk) |
+| 🌐 Web app (install on any phone or PC) | [https://amirkhorasani08.github.io/online-satellite/app/](https://amirkhorasani08.github.io/online-satellite/app/) |
+| 🖥️ TV web app (smart TV browser) | [https://amirkhorasani08.github.io/online-satellite/tv/](https://amirkhorasani08.github.io/online-satellite/tv/) |
 
 ## Features
 - Live satellite and IPTV channels, radio, search by country and category
@@ -26,7 +26,7 @@
 - **Windows/Mac (Chrome or Edge):** click the install icon in the address bar.
 
 ## Install on Android TV
-1. Download **mahvareh-tv.apk** on the TV (for example with the *Downloader* app) or copy it with a USB drive.
+1. Download **online-satellite-tv.apk** on the TV (for example with the *Downloader* app) or copy it with a USB drive.
 2. Allow *Install unknown apps* for that app, then open the APK.
 3. Find **ماهواره آنلاین TV** in the TV launcher.
 

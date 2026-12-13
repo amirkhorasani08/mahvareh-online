@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://watch-satellite-tv.github.io/watch-satellite-tv/sitemap.xml
+Sitemap: https://amirkhorasani08.github.io/online-satellite/sitemap.xml

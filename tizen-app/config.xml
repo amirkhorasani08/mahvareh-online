@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
-        id="https://mahvareh-online.github.io" version="1.0.0" viewmodes="fullscreen">
+        id="https://amirkhorasani08.github.io/online-satellite" version="1.0.0" viewmodes="fullscreen">
     <tizen:application id="MahvarehTV.App" package="MahvarehTV" required_version="4.0"/>
     <content src="index.html"/>
     <feature name="http://tizen.org/feature/screen.size.all"/>

@@ -32,7 +32,7 @@ const FEEDS = {
       // is a snapshot — re-generate it from channels.json when FaTv
       // updates. It is a SOURCE of the Iran feed, not a separate
       // feed (Reza, 2026-12-02: no separate DarkNama feed).
-      { key: 'darknama', url: 'https://mahvareh-online.github.io/app/darknama.m3u' },
+      { key: 'darknama', url: 'https://amirkhorasani08.github.io/online-satellite/app/darknama.m3u' },
       // DarkNama alternate servers (FaTv sources[]) — 39 rows verified
       // live 2026-12-08 (HTTP 200 + valid playlist): 11 with CORS *
       // (play everywhere), 28 no-CORS (iOS only — hosts in
@@ -52,7 +52,7 @@ const FEEDS = {
       // alternate voaphls.wns.live (CORS *) → 125 rows. Persiana
       // Sports alternates were all dead on probe (ardanmi/behbodin
       // socket errors, bitaneshan/abntv 403) — none added.
-      { key: 'darknama-alt', url: 'https://mahvareh-online.github.io/app/darknama-alt.m3u' },
+      { key: 'darknama-alt', url: 'https://amirkhorasani08.github.io/online-satellite/app/darknama-alt.m3u' },
     ],
   },
   // Persian radio (2026-12-11, Reza approved): 60 verified stations
@@ -62,7 +62,7 @@ const FEEDS = {
   // 44 send CORS (play everywhere); the 16 IRIB/Telewebion rows
   // (ncdn.telewebion.ir/radio*) are iOS-only — see NO_CORS_HOSTS.
   // BBC Persian radio has no working stream (410) — not included.
-  radio: { label: '📻 رادیو', url: 'https://mahvareh-online.github.io/app/radio.m3u' },
+  radio: { label: '📻 رادیو', url: 'https://amirkhorasani08.github.io/online-satellite/app/radio.m3u' },
   // Country feeds — one iptv-org playlist each, Iran first. No probe
   // data for these (same as the category feeds below: everything
   // https is kept). Every iptv-org country playlist with >=1 channel
@@ -76,7 +76,7 @@ const FEEDS = {
       { key: 'tr', url: 'https://iptv-org.github.io/iptv/countries/tr.m3u' },
       // DarkNama Turkish channels (24, verified 2026-12-02) — moved
       // out of the Iran feed at Reza's request (2026-12-02).
-      { key: 'darknama-tr', url: 'https://mahvareh-online.github.io/app/darknama-tr.m3u' },
+      { key: 'darknama-tr', url: 'https://amirkhorasani08.github.io/online-satellite/app/darknama-tr.m3u' },
     ],
   },
   sa: {
@@ -85,7 +85,7 @@ const FEEDS = {
       { key: 'sa', url: 'https://iptv-org.github.io/iptv/countries/sa.m3u' },
       // DarkNama Arabic channels (15, incl. DW Arabic, verified
       // 2026-12-02) — moved out of the Iran feed at Reza's request.
-      { key: 'darknama-ar', url: 'https://mahvareh-online.github.io/app/darknama-ar.m3u' },
+      { key: 'darknama-ar', url: 'https://amirkhorasani08.github.io/online-satellite/app/darknama-ar.m3u' },
     ],
   },
   ae: { label: '🇦🇪 امارات', url: 'https://iptv-org.github.io/iptv/countries/ae.m3u' },

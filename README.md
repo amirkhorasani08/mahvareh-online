@@ -1,104 +1,50 @@
-# Mahvareh Online
+# ماهواره آنلاین (Online Satellite) — تماشای رایگان تلویزیون ماهواره‌ای بدون دیش
+
+🌐 **[فارسی](README.md) · [English](README.en.md) · [العربية](README.ar.md) · [Español](README.es.md) · [Русский](README.ru.md)**
 
 <p align="center">
-  <a href="https://mahvareh-online.github.io/"><img src="https://img.shields.io/badge/website-live-red" alt="Website"></a>
-  <a href="https://mahvareh-online.github.io/app/"><img src="https://img.shields.io/badge/web%20app-live-orange" alt="Web App"></a>
-  <a href="https://t.me/watch_satellite_tv_bot"><img src="https://img.shields.io/badge/Telegram-bot-blue?logo=telegram" alt="Telegram Bot"></a>
-  <a href="https://mahvareh-online.github.io/"><img src="https://img.shields.io/badge/channels-20%2C000%2B-red" alt="Channels"></a>
-  <a href="https://mahvareh-online.github.io/"><img src="https://img.shields.io/badge/languages-5-brightgreen" alt="Languages"></a>
-  <a href="https://github.com/mahvareh-online/mahvareh-online/stargazers"><img src="https://img.shields.io/github/stars/mahvareh-online/mahvareh-online" alt="GitHub Stars"></a>
-  <a href="https://github.com/mahvareh-online/mahvareh-online/commits/main"><img src="https://img.shields.io/github/last-commit/mahvareh-online/mahvareh-online" alt="Last Commit"></a>
+  <a href="https://amirkhorasani08.github.io/online-satellite/app/"><img src="https://img.shields.io/badge/web%20app-live-8b5cf6" alt="Web App"></a>
+  <a href="https://github.com/amirkhorasani08/online-satellite/releases/latest"><img src="https://img.shields.io/github/v/release/amirkhorasani08/online-satellite?label=APK" alt="Release"></a>
+  <img src="https://img.shields.io/badge/channels-20%2C000%2B-22d3ee" alt="Channels">
+  <img src="https://img.shields.io/badge/themes-5-f5c451" alt="Themes">
+  <img src="https://img.shields.io/badge/platforms-Android%20%7C%20Android%20TV%20%7C%20Web%20%7C%20Smart%20TV-34d399" alt="Platforms">
 </p>
 
-> **پخش زنده‌ی شبکه‌های ماهواره‌ای — بدون دیش، فقط با اینترنت.**
-> بیش از ۲۰٬۰۰۰ شبکه‌ی تلویزیونی زنده از ۱۸۵+ کشور، مستقیم توی مرورگر. رایگان و متن‌باز — بدون نصب، بدون ثبت‌نام.
+<p align="center"><img src="docs/screens/themes-phone.png" alt="Online Satellite themes" width="100%"></p>
 
-## 📲 دانلود اپ‌ها · Download apps
+<div dir="rtl">
 
-| | |
+> **پخش زنده‌ی بیش از ۲۰٬۰۰۰ شبکه‌ی تلویزیونی و رادیویی از ۱۸۵+ کشور، با ۲۸۳ شبکه‌ی فارسی — روی گوشی اندروید، اندروید تی‌وی، تلویزیون هوشمند (LG، سامسونگ) و مرورگر. رایگان، متن‌باز، بدون ثبت‌نام.**
+
+## 📲 دانلود و اجرا
+
+| نسخه | لینک |
 | --- | --- |
-| 📱 Android | [mahvareh-online.apk](https://github.com/amirkhorasani08/mahvareh-online/releases/latest/download/mahvareh-online.apk) |
-| 📺 Android TV | [mahvareh-tv.apk](https://github.com/amirkhorasani08/mahvareh-online/releases/latest/download/mahvareh-tv.apk) |
-| 🌐 Web app (PWA) | [https://amirkhorasani08.github.io/mahvareh-online/app/](https://amirkhorasani08.github.io/mahvareh-online/app/) |
-| 🖥️ TV web app | [https://amirkhorasani08.github.io/mahvareh-online/tv/](https://amirkhorasani08.github.io/mahvareh-online/tv/) |
-
-📖 راهنمای کامل: [فارسی](APPS.fa.md) · [English](APPS.md) · [العربية](APPS.ar.md) · [Español](APPS.es.md)
-
-## 🔗 لینک‌ها
-
-|  |  |
-| --- | --- |
-| 🌐 **وب‌اپ** | [mahvareh-online.github.io/app](https://mahvareh-online.github.io/app/) |
-| 🏠 **سایت** | [mahvareh-online.github.io](https://mahvareh-online.github.io/) |
-| 🤖 **ربات تلگرام** | [@watch_satellite_tv_bot](https://t.me/watch_satellite_tv_bot) |
-| 💻 **مخزن کد** | [github.com/mahvareh-online/mahvareh-online](https://github.com/mahvareh-online/mahvareh-online) |
+| 📱 اپ اندروید | [online-satellite.apk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite.apk) |
+| 📺 اپ اندروید تی‌وی | [online-satellite-tv.apk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite-tv.apk) |
+| 🌐 وب‌اپ گوشی (PWA) | [https://amirkhorasani08.github.io/online-satellite/app/](https://amirkhorasani08.github.io/online-satellite/app/) |
+| 🖥️ وب‌اپ تلویزیون (LG / سامسونگ / مرورگر تی‌وی) | [https://amirkhorasani08.github.io/online-satellite/tv/](https://amirkhorasani08.github.io/online-satellite/tv/) |
 
 ## ✨ امکانات
 
-- 📺 **۲۰٬۰۰۰+ شبکه‌ی زنده** — خبری، فیلم، ورزشی، موسیقی، کودک و بیشتر، از ۱۸۵+ کشور
-- 🇮🇷 **۲۸۳ شبکه‌ی فارسی** — دسته‌ی فارسی جداگانه، اولین دسته‌ی اپ
-- 🔎 **جستجو در همه‌ی شبکه‌ها** — همه‌ی ۱۹۴ دسته با هم، بدون اینکه حدس بزنی مال کدوم کشوره
-- ⭐ **علاقه‌مندی‌ها** — شبکه‌های محبوبت رو ستاره‌دار کن و با یه ضربه پیداشون کن
-- 🌍 **۵ زبان** — فارسی، انگلیسی، چینی، عربی و روسی
-- 🚩 **گزارش شبکه‌ی خراب** — شبکه‌های مرده بررسی و حذف می‌شن
-- 💬 **پیام به پشتیبانی** — از داخل ربات تلگرام، به ۵ زبان
-- 📱 **روی هر دستگاه** — توی مرورگر هر گوشی و کامپیوتر کار می‌کنه؛ چیزی نصب نمی‌شه
-
-## 📊 آمار
-
-|  |  |
-| --- | --- |
-| شبکه‌ی تلویزیونی زنده | **۲۰٬۰۰۰+** |
-| شبکه‌ی فارسی | **۲۸۳** |
-| کشور تحت پوشش | **۱۸۵+** |
-| دسته‌بندی | **۱۹۴** |
-| زبان | **۵** |
+- 📺 بیش از ۲۰٬۰۰۰ شبکه‌ی زنده: خبری، فیلم و سریال، ورزشی، موسیقی، کودک
+- 🇮🇷 دسته‌ی جداگانه‌ی شبکه‌های فارسی‌زبان و رادیو
+- 🎨 ۵ تم: شیشه‌ای نئونی، قرمز کلاسیک، اقیانوسی، طلایی شب، روشن — با دکمه‌ی تغییر تم در اپ، وب‌اپ و نسخه‌ی تلویزیون
+- ⏺️ ضبط برنامه‌ها به MP4 و ذخیره در گالری گوشی
+- ⭐ علاقه‌مندی‌ها، جستجو در همه‌ی شبکه‌ها، کیفیت HD
+- 📺 نسخه‌ی تلویزیون با کنترل کامل ریموت: پخش/توقف، تمام‌صفحه، کلیدهای مدیا
+- 🌍 ۵ زبان رابط: فارسی، انگلیسی، عربی، روسی، چینی
 
 ## 🏗 چطور کار می‌کنه؟
 
-پروژه دو بخش داره — هر دو بدون سرور و بدون هزینه:
+کاملاً استاتیک و بدون سرور: پلی‌لیست‌های عمومی IPTV مستقیم توی مرورگر خونده می‌شن و ویدیو مستقیم از منبع پخش می‌شه. وب‌اپ روی GitHub Pages میزبانی می‌شه و اپ‌های اندروید همون وب‌اپ رو نشون می‌دن، پس هر به‌روزرسانی فوری به همه می‌رسه.
 
-- **وب‌اپ (استاتیک):** فرانت‌اند کاملاً استاتیک که روی GitHub Pages میزبانی می‌شه و از طریق یک Cloudflare Worker سرو می‌شه. بدون دیتابیس، بدون توکن، بدون بک‌اند — پلی‌لیست‌ها مستقیم توی مرورگر خونده و پارس می‌شن و پخش مستقیم از دستگاه کاربر به منبع استریمه. کدش توی `static/` و `docs/app/`ـه.
-- **ربات تلگرام:** با [Telegram Serverless (tgcloud)](https://tgcloud.ai) — پنل ادمین، آمار، پیام همگانی و صندوق پشتیبانی. کدش توی `tgcloud/`ـه.
+## 🔎 کلیدواژه‌ها
 
-ویدیو هیچ‌وقت از سرور ما رد نمی‌شه؛ گوشی مستقیم به CDN کانال وصل می‌شه.
-
-## 🚀 اجرای محلی
-
-```bash
-git clone https://github.com/mahvareh-online/mahvareh-online.git
-cd mahvareh-online
-npm install
-npm run build
-```
-
-### ربات تلگرام (tgcloud)
-
-```bash
-cp owner.example.js tgcloud/lib/owner.js   # آیدی عددی تلگرام خودت رو بذار
-TGCLOUD_TOKEN='<token>' npx tgcloud push
-TGCLOUD_TOKEN='<token>' npx tgcloud migrate --yes
-```
-
-توکن tgcloud و توکن بات رو هیچ‌وقت کامیت نکن — فقط از طریق متغیر محیطی استفاده کن.
-
-### ورکر (Cloudflare)
-
-جزئیات دیپلوی ورکر توی [`worker-proxy/README.md`](worker-proxy/README.md)ـه.
-
-## 📚 منابع داده
-
-- [iptv-org/iptv](https://github.com/iptv-org/iptv) — پلی‌لیست‌های کشوری و موضوعی
-- [Persiana TV](https://github.com/Samhouston010/persiana-tv-epg) — کانال‌های فارسی‌زبان
-
-## 🤝 مشارکت
-
-پروژه متن‌بازه و مشارکت استقبال می‌شه — Issue باز کن یا Pull Request بفرست. قبل از ارسال، `npm run build` رو اجرا کن و مطمئن شو تست‌ها پاس می‌شن.
+ماهواره آنلاین، تماشای ماهواره بدون دیش، پخش زنده شبکه‌های فارسی، تلویزیون اینترنتی، IPTV رایگان، اپ ماهواره اندروید، ماهواره روی تلویزیون LG و سامسونگ
 
 ## ⚖️ نکته
 
-این پروژه فقط استریم‌های زنده‌ی عمومی رو از دایرکتوری‌های عمومی IPTV لیست می‌کنه؛ خودش ویدیو میزبانی نمی‌کنه. پخش مستقیم از دستگاه شما به منبع استریمه.
+این پروژه فقط استریم‌های عمومی را از فهرست‌های عمومی IPTV (مثل iptv-org) لیست می‌کند و خودش ویدیویی میزبانی نمی‌کند. بر پایه‌ی پروژه‌ی متن‌باز Mahvareh Online ساخته شده است.
 
----
-
-<p align="center">ساخته‌شده با ❤️ برای همه، همه‌جا — رایگان و متن‌باز.</p>
+</div>

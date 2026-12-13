@@ -8,10 +8,10 @@
 
 | المنصة | الرابط |
 | --- | --- |
-| 📱 هاتف وتابلت أندرويد (APK) | [mahvareh-online.apk](https://github.com/amirkhorasani08/mahvareh-online/releases/latest/download/mahvareh-online.apk) |
-| 📺 أندرويد TV وGoogle TV وMi Box وFire TV (APK) | [mahvareh-tv.apk](https://github.com/amirkhorasani08/mahvareh-online/releases/latest/download/mahvareh-tv.apk) |
-| 🌐 تطبيق الويب (يُثبَّت على أي هاتف أو حاسوب) | [https://amirkhorasani08.github.io/mahvareh-online/app/](https://amirkhorasani08.github.io/mahvareh-online/app/) |
-| 🖥️ تطبيق الويب للتلفاز (متصفح التلفاز الذكي) | [https://amirkhorasani08.github.io/mahvareh-online/tv/](https://amirkhorasani08.github.io/mahvareh-online/tv/) |
+| 📱 هاتف وتابلت أندرويد (APK) | [online-satellite.apk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite.apk) |
+| 📺 أندرويد TV وGoogle TV وMi Box وFire TV (APK) | [online-satellite-tv.apk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite-tv.apk) |
+| 🌐 تطبيق الويب (يُثبَّت على أي هاتف أو حاسوب) | [https://amirkhorasani08.github.io/online-satellite/app/](https://amirkhorasani08.github.io/online-satellite/app/) |
+| 🖥️ تطبيق الويب للتلفاز (متصفح التلفاز الذكي) | [https://amirkhorasani08.github.io/online-satellite/tv/](https://amirkhorasani08.github.io/online-satellite/tv/) |
 
 ## المزايا
 - قنوات فضائية وIPTV مباشرة، راديو، بحث حسب الدولة والفئة
@@ -26,7 +26,7 @@
 - **ويندوز وماك (كروم أو إيدج):** اضغط أيقونة التثبيت في شريط العنوان.
 
 ## التثبيت على أندرويد TV
-1. حمّل **mahvareh-tv.apk** على التلفاز (مثلاً بتطبيق *Downloader*) أو انسخه بذاكرة USB.
+1. حمّل **online-satellite-tv.apk** على التلفاز (مثلاً بتطبيق *Downloader*) أو انسخه بذاكرة USB.
 2. اسمح بـ *تثبيت التطبيقات غير المعروفة* ثم افتح الملف.
 3. ستجد **ماهواره آنلاین TV** في واجهة التلفاز.
 

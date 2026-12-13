@@ -1,0 +1,128 @@
+/* Online Satellite — themes for the phone web app / Android app.
+   Loaded after styles.css. Every theme sets the same variables; the
+   rules at the bottom read them, replacing the fixed colors of the
+   neon block in styles.css. <html data-theme> is set by theme.js. */
+html[data-theme="neon"] {
+  --bg: #070b1a; --surface: rgba(255,255,255,.06); --surface2: rgba(255,255,255,.09);
+  --text: #eef2ff; --muted: #9aa6c7; --accent: #a78bfa; --accent2: #22d3ee;
+  --border: rgba(167,139,250,.22); --glow: 0 0 18px rgba(167,139,250,.35); --glow2: 0 0 16px rgba(34,211,238,.35);
+  --rec: #ff3b5c;
+  --bg-image: radial-gradient(900px 500px at 85% -10%, rgba(124,58,237,.28), transparent 60%), radial-gradient(700px 500px at -10% 30%, rgba(34,211,238,.14), transparent 60%), linear-gradient(180deg, #0a1024 0%, #060914 100%);
+  --title-grad: linear-gradient(90deg, #c4b5fd, #67e8f9);
+  --player-bg: rgba(7,11,26,.72);
+  --frame-grad: linear-gradient(135deg, rgba(167,139,250,.7), rgba(34,211,238,.45));
+  --idle-bg: radial-gradient(circle at 50% 40%, #151c3a 0%, #05070f 75%);
+  --play-ring: #ff6b81; --play-glow: 0 0 22px rgba(255,59,92,.55), inset 0 0 14px rgba(255,59,92,.35); --play-fill: #ffd5dc;
+  --glass-strong: rgba(10,14,30,.55);
+  --chip-on-bg: rgba(167,139,250,.18); --chip-on-text: #fff; --chip-on-border: rgba(167,139,250,.85);
+  --star: #fcd34d; --star-off: #4b5578;
+  --btn-grad: linear-gradient(135deg, #7c3aed, #0891b2); --btn-glow: 0 0 12px rgba(124,58,237,.45);
+  --modal-bg: rgba(15,20,42,.92); --eq-grad: linear-gradient(180deg, #67e8f9, #a78bfa);
+  --skel-hi: rgba(255,255,255,.14); --menu-bg: rgba(15,20,42,.96);
+}
+html[data-theme="classic"] {
+  --bg: #140a0a; --surface: #220f0f; --surface2: #2d1414;
+  --text: #fff5f5; --muted: #c9a0a0; --accent: #ff2a2a; --accent2: #ff6b3d;
+  --border: #402020; --glow: 0 0 16px rgba(255,0,0,.30); --glow2: 0 0 14px rgba(255,80,60,.35);
+  --rec: #ff3b3b;
+  --bg-image: linear-gradient(180deg, #1a0b0b 0%, #110808 100%);
+  --title-grad: linear-gradient(90deg, #ffffff, #ff8a8a);
+  --player-bg: rgba(20,10,10,.85);
+  --frame-grad: linear-gradient(135deg, #ff2a2a, #7a0000);
+  --idle-bg: radial-gradient(circle at 50% 40%, #2a0f0f 0%, #070303 75%);
+  --play-ring: #ff2a2a; --play-glow: 0 0 20px rgba(255,0,0,.5); --play-fill: #ffffff;
+  --glass-strong: rgba(20,8,8,.6);
+  --chip-on-bg: #ff0000; --chip-on-text: #fff; --chip-on-border: #ff0000;
+  --star: #ffcf33; --star-off: #6b4a4a;
+  --btn-grad: linear-gradient(135deg, #ff0000, #b30000); --btn-glow: 0 0 10px rgba(255,0,0,.4);
+  --modal-bg: #220f0f; --eq-grad: linear-gradient(180deg, #ff8a8a, #ff0000);
+  --skel-hi: #3d1a1a; --menu-bg: #220f0f;
+}
+html[data-theme="ocean"] {
+  --bg: #03161f; --surface: rgba(255,255,255,.05); --surface2: rgba(255,255,255,.08);
+  --text: #e6fbff; --muted: #8fb8c4; --accent: #22d3ee; --accent2: #34d399;
+  --border: rgba(34,211,238,.22); --glow: 0 0 18px rgba(34,211,238,.35); --glow2: 0 0 16px rgba(52,211,153,.35);
+  --rec: #ff4d6d;
+  --bg-image: radial-gradient(900px 500px at 90% -10%, rgba(14,165,233,.30), transparent 60%), radial-gradient(700px 500px at -10% 40%, rgba(16,185,129,.16), transparent 60%), linear-gradient(180deg, #04202c 0%, #020d13 100%);
+  --title-grad: linear-gradient(90deg, #67e8f9, #6ee7b7);
+  --player-bg: rgba(3,22,31,.75);
+  --frame-grad: linear-gradient(135deg, rgba(34,211,238,.75), rgba(52,211,153,.5));
+  --idle-bg: radial-gradient(circle at 50% 40%, #0b3442 0%, #020a0f 75%);
+  --play-ring: #22d3ee; --play-glow: 0 0 22px rgba(34,211,238,.55), inset 0 0 14px rgba(34,211,238,.3); --play-fill: #cffafe;
+  --glass-strong: rgba(2,18,26,.55);
+  --chip-on-bg: rgba(34,211,238,.18); --chip-on-text: #fff; --chip-on-border: rgba(34,211,238,.85);
+  --star: #fde047; --star-off: #3f5f6b;
+  --btn-grad: linear-gradient(135deg, #0284c7, #059669); --btn-glow: 0 0 12px rgba(14,165,233,.45);
+  --modal-bg: rgba(4,30,42,.94); --eq-grad: linear-gradient(180deg, #6ee7b7, #22d3ee);
+  --skel-hi: rgba(255,255,255,.13); --menu-bg: rgba(4,30,42,.97);
+}
+html[data-theme="gold"] {
+  --bg: #0d0a05; --surface: rgba(255,214,120,.06); --surface2: rgba(255,214,120,.10);
+  --text: #fff8e7; --muted: #c9b58e; --accent: #f5c451; --accent2: #e08a1e;
+  --border: rgba(245,196,81,.22); --glow: 0 0 18px rgba(245,196,81,.30); --glow2: 0 0 16px rgba(224,138,30,.35);
+  --rec: #ff4d4d;
+  --bg-image: radial-gradient(900px 500px at 85% -10%, rgba(245,196,81,.16), transparent 60%), radial-gradient(700px 500px at -10% 40%, rgba(180,83,9,.14), transparent 60%), linear-gradient(180deg, #14100a 0%, #080603 100%);
+  --title-grad: linear-gradient(90deg, #fde68a, #f59e0b);
+  --player-bg: rgba(13,10,5,.8);
+  --frame-grad: linear-gradient(135deg, rgba(253,230,138,.8), rgba(180,83,9,.6));
+  --idle-bg: radial-gradient(circle at 50% 40%, #2a2110 0%, #060402 75%);
+  --play-ring: #f5c451; --play-glow: 0 0 22px rgba(245,196,81,.5), inset 0 0 14px rgba(245,196,81,.25); --play-fill: #fff3c4;
+  --glass-strong: rgba(15,11,4,.6);
+  --chip-on-bg: rgba(245,196,81,.18); --chip-on-text: #fff8e7; --chip-on-border: rgba(245,196,81,.85);
+  --star: #fbbf24; --star-off: #5b4f37;
+  --btn-grad: linear-gradient(135deg, #d97706, #92400e); --btn-glow: 0 0 12px rgba(217,119,6,.45);
+  --modal-bg: rgba(26,20,10,.95); --eq-grad: linear-gradient(180deg, #fde68a, #d97706);
+  --skel-hi: rgba(255,214,120,.16); --menu-bg: rgba(26,20,10,.97);
+}
+html[data-theme="light"] {
+  --bg: #f3f5fb; --surface: #ffffff; --surface2: #eef1f8;
+  --text: #111827; --muted: #5b6475; --accent: #6d28d9; --accent2: #0891b2;
+  --border: rgba(17,24,39,.12); --glow: 0 4px 16px rgba(109,40,217,.18); --glow2: 0 4px 16px rgba(8,145,178,.25);
+  --rec: #e11d48;
+  --bg-image: radial-gradient(900px 500px at 85% -10%, rgba(167,139,250,.25), transparent 60%), radial-gradient(700px 500px at -10% 30%, rgba(103,232,249,.22), transparent 60%), linear-gradient(180deg, #f8f9ff 0%, #eef1f8 100%);
+  --title-grad: linear-gradient(90deg, #6d28d9, #0891b2);
+  --player-bg: rgba(255,255,255,.8);
+  --frame-grad: linear-gradient(135deg, #8b5cf6, #06b6d4);
+  --idle-bg: radial-gradient(circle at 50% 40%, #1e1b4b 0%, #05070f 80%);
+  --play-ring: #ffffff; --play-glow: 0 0 20px rgba(255,255,255,.35); --play-fill: #ffffff;
+  --glass-strong: rgba(0,0,0,.45);
+  --chip-on-bg: #6d28d9; --chip-on-text: #ffffff; --chip-on-border: #6d28d9;
+  --star: #d97706; --star-off: #c3c8d4;
+  --btn-grad: linear-gradient(135deg, #7c3aed, #0891b2); --btn-glow: 0 4px 12px rgba(124,58,237,.3);
+  --modal-bg: rgba(255,255,255,.97); --eq-grad: linear-gradient(180deg, #06b6d4, #7c3aed);
+  --skel-hi: #e2e6f0; --menu-bg: #ffffff;
+}
+
+/* ----- Rules reading the theme variables ----- */
+html[data-theme] body { background: var(--bg-image); background-color: var(--bg); background-attachment: fixed; color: var(--text); }
+html[data-theme] .brand-title { background: var(--title-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+html[data-theme] .player { background: var(--player-bg); }
+html[data-theme] .video-wrap { background: var(--frame-grad); box-shadow: var(--glow); }
+html[data-theme] .idle-overlay { background: var(--idle-bg); }
+html[data-theme] .big-play { border-color: var(--play-ring); box-shadow: var(--play-glow); }
+html[data-theme] .big-play svg { fill: var(--play-fill); }
+html[data-theme] .fs-btn { background: var(--glass-strong); border-color: var(--border); color: #fff; }
+html[data-theme] .chip.active, html[data-theme] .tool-btn.on { background: var(--chip-on-bg); color: var(--chip-on-text); border: 1px solid var(--chip-on-border); box-shadow: var(--glow); }
+html[data-theme] .icon-btn, html[data-theme] .icon-btn.fav, html[data-theme] .item-star { color: var(--star); }
+html[data-theme] .item-star.off { color: var(--star-off); }
+html[data-theme] .item.playing { border-color: var(--accent2); box-shadow: var(--glow2); }
+html[data-theme] .item-play, html[data-theme] .continue-card .item-play { background: var(--btn-grad); box-shadow: var(--btn-glow); }
+html[data-theme] .install-modal-card { background: var(--modal-bg); color: var(--text); }
+html[data-theme] .install-modal-close { background: var(--btn-grad); }
+html[data-theme] .audio-eq i { background: var(--eq-grad); }
+html[data-theme] .quality-badge.hd { background: var(--chip-on-bg); border-color: var(--accent); }
+html[data-theme] .skel { background: linear-gradient(100deg, var(--surface2) 40%, var(--skel-hi) 50%, var(--surface2) 60%); background-size: 200% 100%; }
+html[data-theme="light"] .status.error { color: #be123c; }
+html[data-theme="light"] .rec-btn { color: #be123c; }
+html[data-theme="light"] .item, html[data-theme="light"] .continue-card { box-shadow: 0 1px 3px rgba(17,24,39,.06); }
+
+/* ----- Theme button + menu (phone) ----- */
+.theme-btn { flex: 0 0 auto; width: 34px; height: 34px; margin-inline-start: auto; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.theme-btn + .lang-select { margin-inline-start: 0; }
+.theme-menu { position: absolute; z-index: 10001; min-width: 190px; padding: 6px; border-radius: 16px; border: 1px solid var(--border); background: var(--menu-bg); color: var(--text); box-shadow: 0 12px 32px rgba(0,0,0,.35); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+.theme-menu-title { font-size: 12px; color: var(--muted); padding: 6px 10px 4px; }
+.theme-opt { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-radius: 10px; background: transparent; color: inherit; font-family: inherit; font-size: 14px; cursor: pointer; text-align: start; }
+.theme-opt.on { background: var(--surface2); font-weight: 700; }
+.theme-sw { width: 22px; height: 22px; border-radius: 50%; flex: 0 0 auto; }
+.theme-check { margin-inline-start: auto; color: var(--accent); }
+.theme-toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 10002; padding: 8px 16px; border-radius: 999px; background: var(--menu-bg); color: var(--text); border: 1px solid var(--border); font-size: 14px; }

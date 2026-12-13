@@ -21,7 +21,9 @@
        scripts/build.mjs, which rewrites the ../ paths to ./ there. -->
   <script src="../hls.min.js"></script>
   <script src="../data.js"></script>
+  <script src="theme.js"></script>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="themes.css">
 </head>
 <body>
   <div class="app" id="browseView">
@@ -86,6 +88,7 @@
     </div>
   </div>
 
+  <script>window.OSTheme && OSTheme.mount('cycle');</script>
   <script src="app.js"></script>
 </body>
 </html>

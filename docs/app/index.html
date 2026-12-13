@@ -25,7 +25,9 @@
   <script src="telegram-web-app.js"></script>
   <script src="hls.min.js"></script>
   <script src="data.js"></script>
+  <script src="theme.js"></script>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="themes.css">
 </head>
 <body>
   <div class="app">
@@ -137,6 +139,7 @@
   </div>
   <script src="mp4-muxer.js"></script>
   <script src="rec-mp4.js"></script>
+  <script>window.OSTheme && OSTheme.mount('menu');</script>
   <script src="app.js"></script>
   <script>
     if ('serviceWorker' in navigator) {

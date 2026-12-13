@@ -8,10 +8,10 @@
 
 | پلتفرم | لینک |
 | --- | --- |
-| 📱 گوشی و تبلت اندروید (APK) | [mahvareh-online.apk](https://github.com/amirkhorasani08/mahvareh-online/releases/latest/download/mahvareh-online.apk) |
-| 📺 اندروید TV، گوگل TV، شیائومی Mi Box، فایر TV (APK) | [mahvareh-tv.apk](https://github.com/amirkhorasani08/mahvareh-online/releases/latest/download/mahvareh-tv.apk) |
-| 🌐 وب‌اپ (نصب روی هر گوشی و کامپیوتر) | [https://amirkhorasani08.github.io/mahvareh-online/app/](https://amirkhorasani08.github.io/mahvareh-online/app/) |
-| 🖥️ وب‌اپ تلویزیون (مرورگر تلویزیون هوشمند) | [https://amirkhorasani08.github.io/mahvareh-online/tv/](https://amirkhorasani08.github.io/mahvareh-online/tv/) |
+| 📱 گوشی و تبلت اندروید (APK) | [online-satellite.apk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite.apk) |
+| 📺 اندروید TV، گوگل TV، شیائومی Mi Box، فایر TV (APK) | [online-satellite-tv.apk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite-tv.apk) |
+| 🌐 وب‌اپ (نصب روی هر گوشی و کامپیوتر) | [https://amirkhorasani08.github.io/online-satellite/app/](https://amirkhorasani08.github.io/online-satellite/app/) |
+| 🖥️ وب‌اپ تلویزیون (مرورگر تلویزیون هوشمند) | [https://amirkhorasani08.github.io/online-satellite/tv/](https://amirkhorasani08.github.io/online-satellite/tv/) |
 
 ## امکانات
 - شبکه‌های زنده‌ی ماهواره‌ای و IPTV، رادیو، جستجو بر اساس کشور و دسته
@@ -26,7 +26,7 @@
 - **ویندوز و مک (کروم یا اج):** روی آیکون نصب در نوار آدرس بزن.
 
 ## نصب روی اندروید TV
-1. فایل **mahvareh-tv.apk** رو روی تلویزیون دانلود کن (مثلاً با اپ *Downloader*) یا با فلش منتقل کن.
+1. فایل **online-satellite-tv.apk** رو روی تلویزیون دانلود کن (مثلاً با اپ *Downloader*) یا با فلش منتقل کن.
 2. اجازه‌ی *نصب برنامه‌های ناشناس* رو برای همون اپ بده و APK رو باز کن.
 3. **ماهواره آنلاین TV** رو توی لانچر تلویزیون پیدا کن.
 

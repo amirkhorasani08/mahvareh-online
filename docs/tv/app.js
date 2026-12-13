@@ -369,8 +369,16 @@ function searchEls() {
   return out;
 }
 
+function langEls() {
+  const out = [];
+  const tb = document.getElementById('themeBtn');
+  if (tb) out.push(tb);
+  if (langSelect) out.push(langSelect);
+  return out;
+}
+
 function focusedElement() {
-  if (focusZone === 'lang') return langSelect;
+  if (focusZone === 'lang') return langEls()[focusIndex] || null;
   if (focusZone === 'chips') return chipEls[focusIndex] || null;
   if (focusZone === 'search') return searchEls()[focusIndex] || null;
   if (focusZone === 'grid') return tileEls[focusIndex] || null;
@@ -386,7 +394,7 @@ function renderFocus() {
   if (focusZone === 'search') focusIndex = Math.max(0, Math.min(focusIndex, searchEls().length - 1));
   if (focusZone === 'grid') focusIndex = Math.max(0, Math.min(focusIndex, tileEls.length - 1));
   if (focusZone === 'player') focusIndex = Math.max(0, Math.min(focusIndex, playerBtns().length - 1));
-  if (focusZone === 'lang') focusIndex = 0;
+  if (focusZone === 'lang') focusIndex = Math.max(0, Math.min(focusIndex, langEls().length - 1));
   const el = focusedElement();
   focusedEl = el;
   if (el) {
@@ -415,11 +423,12 @@ function horizDelta(dir) {
 function moveFocus(dir) {
   if (focusZone === 'lang') {
     if (dir === 'down') setFocus('chips', 0);
+    else if (dir === 'left' || dir === 'right') setFocus('lang', Math.max(0, Math.min(langEls().length - 1, focusIndex + horizDelta(dir))));
     return;
   }
   if (focusZone === 'chips') {
     if (dir === 'left' || dir === 'right') setFocus('chips', Math.max(0, Math.min(chipEls.length - 1, focusIndex + horizDelta(dir))));
-    else if (dir === 'up') setFocus('lang', 0);
+    else if (dir === 'up') setFocus('lang', langEls().length - 1);
     else if (dir === 'down') setFocus('search', 0);
     return;
   }
@@ -467,6 +476,7 @@ function activateFocused() {
   const el = focusedElement();
   if (!el) return;
   if (focusZone === 'lang') {
+    if (el.id === 'themeBtn') { el.click(); return; }
     try { if (el.focus) el.focus(); } catch (e) { /* stub */ }
     return;
   }
