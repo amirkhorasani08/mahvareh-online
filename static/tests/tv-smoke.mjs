@@ -147,6 +147,9 @@ vm.createContext(sandbox);
 function key(k) {
   (listeners.keydown || []).forEach((fn) => fn({ key: k, preventDefault() {} }));
 }
+function keyCodeOnly23() {
+  (listeners.keydown || []).forEach((fn) => fn({ keyCode: 23, preventDefault() {} }));
+}
 
 // Load data.js then tv/app.js (same order as tv/index.html).
 for (const f of ['data.js', 'tv/app.js']) {
@@ -409,9 +412,42 @@ check('controls visible right after entering pseudo-fullscreen',
 await new Promise((r) => setTimeout(r, 3300));
 check('controls auto-hide after 3s idle in pseudo-fullscreen',
   overlayEl._classes.has('controls-hidden') && ev('controlsHidden') === true);
+// D-pad player fix (2026-12-14): entering fullscreen focuses the
+// video surface; an arrow while hidden shows the bar AND moves focus
+// onto play/pause in one press.
+check('entering pseudo-fullscreen focuses the video surface', ev('focusZone') === 'video');
 key('ArrowLeft');
-check('first D-pad key only shows controls (focus does not move)',
-  !overlayEl._classes.has('controls-hidden') && ev('focusedElement()') === fsBtnEl);
+check('first D-pad key from the video shows controls and lands on play/pause',
+  !overlayEl._classes.has('controls-hidden') && ev('focusedElement()') === getEl('playBtn'));
+await new Promise((r) => setTimeout(r, 3300));
+check('controls do not auto-hide while a control has focus',
+  !overlayEl._classes.has('controls-hidden') && ev('controlsHidden') === false);
+key('ArrowUp');
+check('Up from the bar focuses the video surface', ev('focusZone') === 'video' && ev('focusedElement()') === getEl('videoWrap'));
+{
+  const v = getEl('video'); let plays = 0, pauses = 0;
+  const op = v.play, opa = v.pause;
+  v.play = () => { plays++; v.paused = false; return Promise.resolve(); };
+  v.pause = () => { pauses++; v.paused = true; };
+  v.paused = false;
+  key('Enter');
+  check('OK on the focused video pauses', pauses === 1 && v.paused === true);
+  keyCodeOnly23();
+  check('DPAD_CENTER (keyCode 23) on the video resumes', plays === 1 && v.paused === false);
+  await new Promise((r) => setTimeout(r, 3300));
+  check('controls auto-hide when focus is on the video', overlayEl._classes.has('controls-hidden'));
+  key('Enter');
+  check('OK while hidden on the video toggles play/pause and shows the bar',
+    pauses === 2 && !overlayEl._classes.has('controls-hidden'));
+  key('ArrowDown');
+  check('Down from the video lands on play/pause', ev('focusedElement()') === getEl('playBtn'));
+  key('Enter');
+  check('OK on play/pause toggles video.paused', plays === 2 && v.paused === false);
+  key('ArrowUp'); key('ArrowDown');
+  check('Down from the bar snaps to play/pause', ev('focusedElement()') === getEl('playBtn'));
+  v.play = op; v.pause = opa;
+}
+key('ArrowRight'); key('ArrowRight'); key('ArrowRight'); key('ArrowRight'); key('ArrowRight'); key('ArrowRight'); key('ArrowRight');
 check('back exits pseudo-fullscreen, player stays open',
   sandbox.window.__mahvarehHandleBack() === true && ev('playerOpen') === true
   && ev('pseudoFullscreen') === false && !overlayEl._classes.has('pseudo-fullscreen'));

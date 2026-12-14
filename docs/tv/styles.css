@@ -413,3 +413,13 @@ body {
 /* Full screen (fork addition): bar auto-hides; any key shows it. */
 .player-overlay.bar-hidden .player-bar,
 .player-overlay.bar-hidden .player-exit { display: none; }
+
+/* D-pad on the player (2026-12-14, Mi Box report): the video surface
+   is focusable — an inset ring shows when it holds focus (OK toggles
+   play/pause there). Real DOM focus follows the ring in the player,
+   so :focus-visible gets the same ring as .focused. */
+.video-wrap { outline: none; }
+.video-wrap.focused video { outline: 6px solid var(--focus); outline-offset: -6px; }
+.player-btn:focus-visible, .player-exit:focus-visible, .player-fullscreen:focus-visible {
+  border-color: var(--focus); box-shadow: 0 0 0 4px var(--focus-glow);
+}

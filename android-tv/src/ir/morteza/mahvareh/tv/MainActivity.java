@@ -8,6 +8,7 @@ import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
@@ -17,6 +18,7 @@ import android.os.Environment;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.util.Rational;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -120,6 +122,13 @@ public class MainActivity extends Activity {
                 root.addView(view, new FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                 web.setVisibility(View.GONE);
+                // D-pad fix (v1.2): the full-screen view must take focus,
+                // otherwise WebView is GONE, nothing is focused, and the
+                // remote's arrows/OK never reach the page — the player
+                // controls (play/pause, exit full screen) were unreachable.
+                view.setFocusable(true);
+                view.setFocusableInTouchMode(true);
+                view.requestFocus();
                 setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
                 hideSystemBars(true);
             }
@@ -127,6 +136,16 @@ public class MainActivity extends Activity {
             @Override
             public void onHideCustomView() {
                 exitCustomView();
+            }
+
+            // No grey "play" poster over the video: the WebView's default
+            // poster draws a play icon that the remote can never focus or
+            // press (Mi Box report). A 1x1 transparent bitmap hides it.
+            @Override
+            public Bitmap getDefaultVideoPoster() {
+                Bitmap b = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+                b.eraseColor(Color.TRANSPARENT);
+                return b;
             }
         });
 
@@ -156,6 +175,7 @@ public class MainActivity extends Activity {
         root.removeView(customView);
         customView = null;
         web.setVisibility(View.VISIBLE);
+        web.requestFocus(); // give the D-pad back to the page
         if (customCallback != null) { try { customCallback.onCustomViewHidden(); } catch (Exception e) { /* ignore */ } }
         customCallback = null;
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
@@ -172,6 +192,32 @@ public class MainActivity extends Activity {
         } else {
             d.setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
         }
+    }
+
+    /**
+     * Remote keys always reach the page: if focus was lost (after full
+     * screen, a dialog, a toast, returning from another app), hand it
+     * back to the full-screen view or the WebView before dispatching.
+     * DPAD_CENTER / ENTER / arrows / media keys are then delivered by
+     * the WebView as DOM keydown (OK = Enter, keyCode 13).
+     */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        int kc = event.getKeyCode();
+        if (kc != KeyEvent.KEYCODE_BACK) {
+            View target = customView != null ? customView : web;
+            if (target != null && target.getVisibility() == View.VISIBLE && !target.hasFocus()) {
+                target.requestFocus();
+            }
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (customView != null) customView.requestFocus();
+        else if (web != null) web.requestFocus();
     }
 
     @Override

@@ -264,6 +264,9 @@ const langMenuList = document.getElementById('langMenuList');
 const searchInput = document.getElementById('searchInput');
 const searchClearBtn = document.getElementById('searchClear');
 const playerOverlay = document.getElementById('playerOverlay');
+// The video surface is a D-pad focus target of its own (zone 'video'):
+// OK on it toggles play/pause, Up/Down move into the control bar.
+const videoWrap = document.getElementById('videoWrap');
 const npNameEl = document.getElementById('npName');
 const npGroupEl = document.getElementById('npGroup');
 const playerStatusEl = document.getElementById('playerStatus');
@@ -476,7 +479,27 @@ function focusedElement() {
   if (focusZone === 'search') return searchEls()[focusIndex] || null;
   if (focusZone === 'grid') return tileEls[focusIndex] || null;
   if (focusZone === 'player') return playerBtns()[focusIndex] || null;
+  if (focusZone === 'video') return videoWrap || null;
   return null;
+}
+
+// Real DOM focus follows the ring inside the player (buttons and the
+// focusable video surface), so the Android TV WebView's own focus and
+// the :focus-visible ring agree with the D-pad model (bug report
+// 2026-12-14: play/pause unreachable with the remote on Mi Box).
+// Browse zones keep the class-only ring (focusing the search input
+// would pop the on-screen keyboard).
+function syncDomFocus(el) {
+  try {
+    const inPlayer = focusZone === 'player' || focusZone === 'video';
+    if (inPlayer && el && el.focus) {
+      el.focus({ preventScroll: true });
+    } else if (!inPlayer && typeof document !== 'undefined' && document.activeElement &&
+      playerOverlay && playerOverlay.contains && playerOverlay.contains(document.activeElement) &&
+      document.activeElement.blur) {
+      document.activeElement.blur();
+    }
+  } catch (e) { /* stub DOM */ }
 }
 
 function renderFocus() {
@@ -491,6 +514,7 @@ function renderFocus() {
   if (focusZone === 'lang') focusIndex = Math.max(0, Math.min(focusIndex, langEls().length - 1));
   const el = focusedElement();
   focusedEl = el;
+  syncDomFocus(el);
   if (el) {
     if (el.classList) el.classList.add('focused');
     // Top zones (lang/chips/search) and the first grid row live
@@ -580,8 +604,25 @@ function moveFocus(dir) {
   if (focusZone === 'player') {
     const btns = playerBtns();
     if (dir === 'left' || dir === 'right') setFocus('player', Math.max(0, Math.min(btns.length - 1, focusIndex + horizDelta(dir))));
+    // Up: from the bar to the video surface (it sits above the bar).
+    // Down: snap to play/pause, the control people look for first.
+    else if (dir === 'up') setFocus('video', 0);
+    else if (dir === 'down') focusPlayBtn();
     return;
   }
+  if (focusZone === 'video') {
+    // Any arrow from the video brings the bar back and lands on
+    // play/pause.
+    showControls();
+    focusPlayBtn();
+    return;
+  }
+}
+
+function focusPlayBtn() {
+  const btns = playerBtns();
+  const i = playBtn ? btns.indexOf(playBtn) : -1;
+  setFocus('player', i >= 0 ? i : Math.max(0, btns.indexOf(backBtn)));
 }
 
 function activateFocused() {
@@ -615,6 +656,10 @@ function activateFocused() {
     if (c) play(c);
     return;
   }
+  if (focusZone === 'video') {
+    togglePlayPause();
+    return;
+  }
   if (focusZone === 'player') {
     if (el === playBtn) togglePlayPause();
     else if (el === altBtn) tryAlternate();
@@ -640,7 +685,7 @@ function onKey(e) {
   let k = e && e.key;
   const kc = e && typeof e.keyCode === 'number' ? e.keyCode : 0;
   if (!k && kc) {
-    if (kc === 13) k = 'Enter';
+    if (kc === 13 || kc === 23) k = 'Enter'; // 23 = Android KEYCODE_DPAD_CENTER
     else if (kc === 37) k = 'ArrowLeft';
     else if (kc === 38) k = 'ArrowUp';
     else if (kc === 39) k = 'ArrowRight';
@@ -650,6 +695,8 @@ function onKey(e) {
     else if (kc >= 49 && kc <= 57) k = String(kc - 48);
   }
   if (!k) return;
+  // Remotes/WebViews that report OK as 'Select' or DPAD_CENTER (23).
+  if (k === 'Select' || k === 'Accept' || (kc === 23 && k === 'Unidentified')) k = 'Enter';
   // Dedup across event types only: keydown and keypress can both
   // fire for one remote press. Ignore a keypress for the same key
   // that arrives right after its keydown, so Enter does not
@@ -684,8 +731,14 @@ function onKey(e) {
     const isBack = k === 'Escape' || k === 'Backspace' || k === 'BrowserBack';
     if (controlsHidden && !isBack) {
       showControls();
-      if (e.preventDefault) e.preventDefault();
-      return;
+      // Focus on the video surface: OK toggles play/pause and an
+      // arrow moves straight into the bar (both safe — they cannot
+      // hit ✕/Back). Any other key / focus only reveals the bar.
+      const isNav = k === 'Enter' || k === 'NumpadEnter' || /^Arrow/.test(k);
+      if (!(focusZone === 'video' && isNav)) {
+        if (e.preventDefault) e.preventDefault();
+        return;
+      }
     }
     showControls(); // visible: restart the auto-hide countdown
   }
@@ -1496,7 +1549,9 @@ function showControls() {
   if (playerOpen && isFullscreen()) {
     controlsTimer = setTimeout(() => {
       controlsTimer = null;
-      if (playerOpen && isFullscreen()) {
+      // Never hide while a bar/corner control has the focus ring:
+      // the user is on it. Only the video surface lets it hide.
+      if (playerOpen && isFullscreen() && focusZone !== 'player') {
         controlsHidden = true;
         if (playerOverlay && playerOverlay.classList) {
           playerOverlay.classList.add('controls-hidden');
@@ -1513,6 +1568,8 @@ function enterPseudoFullscreen() {
     playerOverlay.classList.add('pseudo-fullscreen');
   }
   updateFullscreenBtn();
+  // Focus the video so the bar can auto-hide; any key brings it back.
+  if (playerOpen) setFocus('video', 0);
   showControls();
 }
 
@@ -1598,6 +1655,7 @@ function onFullscreenChange() {
     // the controls auto-hide countdown.
     fsAttempt++;
     fsPending = false;
+    if (playerOpen) setFocus('video', 0);
   }
   updateFullscreenBtn();
   showControls();

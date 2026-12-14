@@ -1,7 +1,7 @@
 // Mahvareh Online TV — service worker: caches the app shell so the TV app can be installed.
 // Playlists and video streams always go to the network.
-const CACHE = 'os-tv-v4-upstream-merge';
-const SHELL = ['./', './index.html', './app.js', './data.js', './hls.min.js', './styles.css', './fonts/vazirmatn-regular.woff2', './fonts/vazirmatn-bold.woff2', './themes.css', './theme.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const CACHE = 'os-tv-v5-dpad';
+const SHELL = ['./', './index.html', './app.js?v=5', './data.js', './hls.min.js', './styles.css?v=5', './fonts/vazirmatn-regular.woff2', './fonts/vazirmatn-bold.woff2', './themes.css', './theme.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
