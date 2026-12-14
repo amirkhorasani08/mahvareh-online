@@ -529,7 +529,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v31-subtitles', swSrc.includes("CACHE = 'mahvareh-v31-subtitles'"));
+  check('PWA: sw cache bumped to mahvareh-v32-subtitles-segments', swSrc.includes("CACHE = 'mahvareh-v32-subtitles-segments'"));
   const stylesSrc2 = readFileSync(join(STATIC, 'styles.css'), 'utf-8');
   // Skeleton loader (2026-12-12): initial/feed/search loading shows
   // placeholder rows, never the «چیزی پیدا نشد» empty text.
@@ -572,7 +572,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   check('recording: mp4 remuxer files present in static/',
     existsSync(join(STATIC, 'mp4-muxer.js')) && existsSync(join(STATIC, 'rec-mp4.js')));
   check('recording: native HLS kept for Apple, hls.js first elsewhere',
-    appSrc.includes('preferNativeHls()') && appSrc.includes('nativeOk && (!hlsJsOk || preferNativeHls())'));
+    appSrc.includes('preferNativeHls()') && appSrc.includes('nativeOk && (!hlsJsOk || (preferNativeHls() && !subForceHls))'));
 }
 
 
@@ -610,18 +610,21 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   check('subtitles: 8s windows, 16kHz downsample, silence verdict',
     appSrc.includes('SUB_WINDOW_S = 8') && appSrc.includes('SUB_TARGET_RATE = 16000')
     && appSrc.includes('subtitleDownsample') && appSrc.includes('SUB_SILENCE_S = 4'));
-  // iOS native-HLS tap fix (2026-12-14): WebKit gives exact-zero
-  // PCM for native HLS even in CORS mode, so subtitles force
-  // hls.js (ManagedMediaSource) on Apple; restored on stop/fail;
-  // old iOS gets the honest message with playback untouched.
-  check('subtitles: iOS forces hls.js for the tap, no crossOrigin reload',
-    appSrc.includes('function applySubtitleHlsForce()')
-    && appSrc.includes('subForceHls = true')
-    && appSrc.includes('(preferNativeHls() && !subForceHls)')
+  // Apple segment-fetch audio (2026-12-14 round 2): WebKit tap
+  // is exact-zero for native HLS AND hls.js/MMS on Reza's
+  // iPhone, so Apple fetches HLS segments directly, demuxes
+  // AAC, decodeAudioData; video element never touched.
+  check('subtitles: Apple segment path (parsers/demux/decode, no tap)',
+    appSrc.includes('function subtitleSegmentMode()')
+    && appSrc.includes('function parseSubtitleMaster(')
+    && appSrc.includes('function parseSubtitleMedia(')
+    && appSrc.includes('function subtitleDemuxTsAudio(')
+    && appSrc.includes('function subtitleWrapAacMp4(')
+    && appSrc.includes('decodeAudioData')
     && !appSrc.includes("video.crossOrigin = 'anonymous'"));
-  check('subtitles: native restored on stop/fail, error not duplicated',
-    appSrc.includes('restoreSubtitleHlsForce(restoreReload)')
-    && appSrc.includes("failSubtitles('subtitleIosUnsupported', false, false)")
+  check('subtitles: segment loop stops on toggle/fail, error not duplicated',
+    appSrc.includes('stopSubtitleSegments()')
+    && appSrc.includes("failSubtitles('subtitleNoAudio', false, false)")
     && !appSrc.includes('setStatus(S(messageKey), true)'));
 }
 
@@ -677,7 +680,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     && tvSrc.includes('NATIVE_ATTEMPT_TIMEOUT_MS = 8000')
     && tvSrc.includes('clearNativeAttempt()'));
   check('cors: no-CORS skips hls.js + quality fetch (phone)',
-    appSrc.includes('const useNativeAttempt = noCors && nativeOk && !preferNativeHls();')
+    appSrc.includes('const useNativeAttempt = noCors && nativeOk && !preferNativeHls() && !subForceHls;')
     && appSrc.includes('if (isHls && dataAccess) fetchQualityLevels(streamUrl, seq);')
     && appSrc.includes('const dataAccess = !noCors || proxyMode;'));
   // Sticky playback error (Reza's iPhone, 2026-12-12): per-load
