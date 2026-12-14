@@ -529,7 +529,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v26-tv-lang-menu', swSrc.includes("CACHE = 'mahvareh-v26-tv-lang-menu'"));
+  check('PWA: sw cache bumped to mahvareh-v31-subtitles', swSrc.includes("CACHE = 'mahvareh-v31-subtitles'"));
   const stylesSrc2 = readFileSync(join(STATIC, 'styles.css'), 'utf-8');
   // Skeleton loader (2026-12-12): initial/feed/search loading shows
   // placeholder rows, never the «چیزی پیدا نشد» empty text.
@@ -600,7 +600,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     !swSrc.includes("'./subtitles-worker.js'") && !swSrc.includes('jsdelivr')
     && !swSrc.includes('huggingface.co'));
   check('subtitles: strings in all 5 languages',
-    ['subtitleLabel', 'subtitleLoading', 'subtitleListening', 'subtitleNoAudio',
+    ['subtitleLabel', 'subtitleLoading', 'subtitleListening', 'subtitleNoAudio', 'subtitleIosUnsupported',
      'subtitleLoadFail', 'subtitleUnsupported'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   check('subtitles: audible path kept, only capture tap disconnects',
@@ -610,17 +610,19 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   check('subtitles: 8s windows, 16kHz downsample, silence verdict',
     appSrc.includes('SUB_WINDOW_S = 8') && appSrc.includes('SUB_TARGET_RATE = 16000')
     && appSrc.includes('subtitleDownsample') && appSrc.includes('SUB_SILENCE_S = 4'));
-  // iOS native-HLS tap fix: CORS-mode reload only for CORS-known
-  // channels on the native path; restored on toggle off / failure.
-  check('subtitles: crossOrigin anonymous only via applySubtitleCrossOrigin',
-    appSrc.includes("video.crossOrigin = 'anonymous'")
-    && appSrc.includes('function applySubtitleCrossOrigin()')
-    && appSrc.includes('!subtitleCorsKnown() || !subtitleNativePath()')
-    && appSrc.includes('return !hls && !!(currentStreamUrl || video.src)'));
-  check('subtitles: crossOrigin restored on stop/fail, no-CORS never sets it',
-    appSrc.includes('restoreSubtitleCrossOrigin(restoreReload)')
-    && appSrc.includes('video.crossOrigin = null')
-    && appSrc.includes("failSubtitles('subtitleNoAudio', false, false)"));
+  // iOS native-HLS tap fix (2026-12-14): WebKit gives exact-zero
+  // PCM for native HLS even in CORS mode, so subtitles force
+  // hls.js (ManagedMediaSource) on Apple; restored on stop/fail;
+  // old iOS gets the honest message with playback untouched.
+  check('subtitles: iOS forces hls.js for the tap, no crossOrigin reload',
+    appSrc.includes('function applySubtitleHlsForce()')
+    && appSrc.includes('subForceHls = true')
+    && appSrc.includes('(preferNativeHls() && !subForceHls)')
+    && !appSrc.includes("video.crossOrigin = 'anonymous'"));
+  check('subtitles: native restored on stop/fail, error not duplicated',
+    appSrc.includes('restoreSubtitleHlsForce(restoreReload)')
+    && appSrc.includes("failSubtitles('subtitleIosUnsupported', false, false)")
+    && !appSrc.includes('setStatus(S(messageKey), true)'));
 }
 
 // --- 2026-12-12 quality badges (name-parsed + probed fas map) ---

@@ -145,6 +145,7 @@ const I18N = {
     subtitleNoChannel: 'اول یه شبکه رو پخش کن، بعد زیرنویس زنده رو بزن.',
     subtitleUnsupported: 'زیرنویس زنده تو این مرورگر پشتیبانی نمی‌شه.',
     subtitleNoAudio: 'صدای این شبکه برای زیرنویس در دسترس نیست — یه شبکه‌ی دیگه رو امتحان کن.',
+    subtitleIosUnsupported: 'زیرنویس زنده روی این آیفون پشتیبانی نمی‌شه — روی اندروید یا دسکتاپ امتحان کن.',
     subtitleLoadFail: 'دانلود مدل زیرنویس نشد — اینترنت رو چک کن و دوباره بزن.',
     subtitleFail: 'زیرنویس زنده متوقف شد — دوباره بزن تا از نو شروع بشه.',
     vlcLabel: 'پخش در VLC',
@@ -213,6 +214,7 @@ const I18N = {
     subtitleNoChannel: 'Play a channel first, then tap Live captions.',
     subtitleUnsupported: 'Live captions are not supported in this browser.',
     subtitleNoAudio: 'This channel’s audio is not available for captions — try another channel.',
+    subtitleIosUnsupported: 'Live captions are not supported on this iPhone — try Android or desktop.',
     subtitleLoadFail: 'Couldn’t download the caption model — check your connection and tap again.',
     subtitleFail: 'Live captions stopped — tap again to restart.',
     vlcLabel: 'Play in VLC',
@@ -281,6 +283,7 @@ const I18N = {
     subtitleNoChannel: '请先播放一个频道，再点击实时字幕。',
     subtitleUnsupported: '此浏览器不支持实时字幕。',
     subtitleNoAudio: '此频道的音频无法用于字幕——请试试其他频道。',
+    subtitleIosUnsupported: '此 iPhone 不支持实时字幕——请在 Android 或桌面端试试。',
     subtitleLoadFail: '字幕模型下载失败——请检查网络后重试。',
     subtitleFail: '实时字幕已停止——再次点击重新开始。',
     vlcLabel: '用 VLC 播放',
@@ -349,6 +352,7 @@ const I18N = {
     subtitleNoChannel: 'شغّل قناة أولاً، ثم اضغط «ترجمة مباشرة».',
     subtitleUnsupported: 'الترجمة المباشرة غير مدعومة في هذا المتصفح.',
     subtitleNoAudio: 'صوت هذه القناة غير متاح للترجمة — جرّب قناة أخرى.',
+    subtitleIosUnsupported: 'الترجمة المباشرة غير مدعومة على هذا الآيفون — جرّب أندرويد أو سطح المكتب.',
     subtitleLoadFail: 'تعذّر تنزيل نموذج الترجمة — تحقق من الاتصال واضغط مجدداً.',
     subtitleFail: 'توقفت الترجمة المباشرة — اضغط مجدداً لإعادة البدء.',
     vlcLabel: 'تشغيل في VLC',
@@ -417,6 +421,7 @@ const I18N = {
     subtitleNoChannel: 'Сначала запустите канал, затем нажмите «Живые субтитры».',
     subtitleUnsupported: 'Живые субтитры не поддерживаются в этом браузере.',
     subtitleNoAudio: 'Звук этого канала недоступен для субтитров — попробуйте другой канал.',
+    subtitleIosUnsupported: 'Живые субтитры не поддерживаются на этом iPhone — попробуйте Android или компьютер.',
     subtitleLoadFail: 'Не удалось загрузить модель субтитров — проверьте соединение и нажмите ещё раз.',
     subtitleFail: 'Живые субтитры остановлены — нажмите ещё раз, чтобы начать заново.',
     vlcLabel: 'Открыть в VLC',
@@ -1412,24 +1417,19 @@ function hideEmbedPlayer() {
 // track — and the user gets an honest message instead of a
 // hanging "listening" state.
 //
-// iOS native HLS + Web Audio (fix attempt 2026-12-12): Reza's
-// iPhone test on a CORS-* US channel hit the silence verdict —
-// the element loads cross-origin WITHOUT CORS mode, so the
-// media-element source outputs exact zeros even though the
-// stream itself sends CORS *. When subtitles are enabled on a
-// CORS-known channel playing through the native path (no hls.js
-// instance), we set video.crossOrigin = 'anonymous' and reload
-// the current stream so it loads in CORS mode; Safari may then
-// feed real audio to the tap. Known no-CORS channels never get
-// crossOrigin (it would break their native playback) — they get
-// the honest message immediately. Toggling subtitles off, any
-// subtitle failure, and the silence verdict all restore
-// crossOrigin = null and reload, so the element returns to its
-// original state; a reload that errors falls back to a plain
-// reload, so enabling subtitles can never kill playback. The
-// hls.js path (Android/desktop) is untouched — it already has
-// data access. Whether iOS actually feeds the tap in CORS mode
-// is unproven until Reza's phone test.
+// iOS native HLS + Web Audio (2026-12-14, after Reza's retest):
+// WebKit feeds exact-zero PCM to createMediaElementSource for
+// native-HLS playback — the 2026-12-12 crossOrigin='anonymous'
+// reload did NOT fix it (TV Afghanistan 1, CORS *, still silent,
+// and the double reload left the video paused/black). So on
+// Apple devices subtitles switch playback to hls.js instead
+// (ManagedMediaSource on iOS 17+; Hls.isSupported() gates it):
+// MSE playback gives the tap real audio exactly like
+// Android/desktop. Toggling subtitles off / any failure restores
+// native playback with one reload. Older iOS without
+// ManagedMediaSource gets an honest message and the video is
+// never touched. Subtitle failure must never pause/blacken the
+// channel: every restore reload re-plays if it was playing.
 const SUB_WINDOW_S = 8;
 const SUB_OVERLAP_S = 1;
 const SUB_TARGET_RATE = 16000;
@@ -1458,7 +1458,7 @@ let subCaptionTimer = null;
 let subLoadTimer = null;
 let subProgressFiles = new Map();
 let subProgressPct = 0;
-let subCrossOrigin = false; // we set video.crossOrigin for subtitles
+let subForceHls = false; // subtitles forced hls.js on Apple native path
 
 function subtitleSupported() {
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -1511,61 +1511,9 @@ function resetSubtitleBuffer() {
   subPendingAudio = null;
 }
 
-// Reload the current stream after flipping video.crossOrigin
-// (the attribute only takes effect on load), preserving the
-// playing state. The play() error handler is intercepted for
-// this one load: if the CORS-mode load fails (the stream turns
-// out to lack CORS despite not being a known no-CORS host), fall
-// back to a plain reload and report subtitles unavailable —
-// enabling subtitles must never take playback down with it.
-function reloadSubtitleStream(url) {
-  if (!url) return;
-  // This reload replaces the element's resource, so the active
-  // load must re-arm on its next loadstart/playing: an error queued
-  // by the pre-reload resource must not fail the channel behind
-  // the subtitle fallback's back.
-  if (activeLoad) activeLoad.armed = false;
-  const wasPlaying = !video.paused && !video.ended;
-  const prevOnError = video.onerror;
-  let settled = false;
-  const cleanup = () => {
-    if (video.onerror === onError) video.onerror = prevOnError;
-    if (video.removeEventListener) video.removeEventListener('playing', onPlaying);
-  };
-  const onPlaying = () => { if (!settled) { settled = true; cleanup(); } };
-  const onError = () => {
-    if (settled) return;
-    settled = true;
-    cleanup();
-    // Plain reload, no CORS mode: the original playback path.
-    subCrossOrigin = false;
-    try { video.crossOrigin = null; } catch (e) { /* stub */ }
-    try { video.removeAttribute('crossorigin'); } catch (e) { /* stub */ }
-    try {
-      video.src = url;
-      video.load();
-      if (wasPlaying) { const p = video.play(); if (p && p.catch) p.catch(() => {}); }
-    } catch (e) { /* element gone */ }
-    if (subState === 'loading' || subState === 'on') {
-      failSubtitles('subtitleNoAudio', false, false);
-    }
-  };
-  video.onerror = onError;
-  if (video.addEventListener) video.addEventListener('playing', onPlaying);
-  // Never leave the intercept installed: if neither 'playing'
-  // nor an error arrives (paused stream, slow load), hand the
-  // error handler back to play() after a grace period.
-  setTimeout(() => { if (!settled) { settled = true; cleanup(); } }, 12000);
-  try {
-    video.src = url;
-    video.load();
-    if (wasPlaying) { const p = video.play(); if (p && p.catch) p.catch(() => {}); }
-  } catch (e) { onError(); }
-}
-
 // CORS-known = not a known no-CORS host (or proxied, which
-// re-serves with CORS *). Only those channels may load in CORS
-// mode; a known no-CORS stream would refuse to play at all.
+// re-serves with CORS *). Only those channels can be read by
+// hls.js / the audio tap at all.
 function subtitleCorsKnown() {
   return !!currentChannel && (!isNoCorsUrl(currentChannel.url) || proxyMode);
 }
@@ -1573,36 +1521,47 @@ function subtitleCorsKnown() {
 // Native path = the element itself holds the stream (iOS native
 // HLS, Android native attempt, direct file). With an hls.js
 // instance attached (Android/desktop CORS playback) the tap
-// already gets audio and crossOrigin must not be touched.
+// already gets audio and nothing must change.
 function subtitleNativePath() {
   return !hls && !!(currentStreamUrl || video.src);
 }
 
-function applySubtitleCrossOrigin() {
-  if (subCrossOrigin || !subtitleCorsKnown() || !subtitleNativePath()) return;
-  const url = currentStreamUrl || currentChannel.url;
-  video.crossOrigin = 'anonymous';
-  subCrossOrigin = true;
-  reloadSubtitleStream(url);
+function subtitleHlsJsAvailable() {
+  try { return !!(window.Hls && window.Hls.isSupported()); } catch (e) { return false; }
 }
 
-function clearSubtitleCrossOrigin() {
-  if (!subCrossOrigin) return false;
-  subCrossOrigin = false;
-  try { video.crossOrigin = null; } catch (e) { /* stub */ }
-  try { video.removeAttribute('crossorigin'); } catch (e) { /* stub */ }
+// Reload the current stream through loadStream (which honours
+// subForceHls), preserving the playing state. Used when
+// subtitles switch Apple playback native<->hls.js. If it was
+// playing, loadStream re-plays; if paused, stay paused.
+function reloadSubtitleStream() {
+  const url = currentStreamUrl || (currentChannel && currentChannel.url);
+  if (!url || channelEmbedUrl(currentChannel)) return;
+  const wasPlaying = !video.paused && !video.ended;
+  resetPlayer();
+  loadStream(url, playSeq);
+  if (!wasPlaying) { try { video.pause(); } catch (e) { /* stub */ } }
+}
+
+// Apple native path: force hls.js so the tap gets MSE audio.
+// Returns false when hls.js cannot run here (old iOS) — caller
+// shows the honest message WITHOUT touching playback.
+function applySubtitleHlsForce() {
+  if (subForceHls || !subtitleNativePath() || !preferNativeHls()) return true;
+  if (!subtitleHlsJsAvailable()) return false;
+  subForceHls = true;
+  reloadSubtitleStream();
   return true;
 }
 
-// Return the element to its original (non-CORS-mode) state.
-// reload=false when the caller is about to load/reset the
-// element itself (channel switch, sleep timer, playback
-// failure) — just clearing the attribute is enough there, and
-// reloading would resurrect a stream that should stay stopped.
-function restoreSubtitleCrossOrigin(reload) {
-  if (!clearSubtitleCrossOrigin() || !reload) return;
-  if (channelEmbedUrl(currentChannel)) return;
-  reloadSubtitleStream(currentStreamUrl || (currentChannel && currentChannel.url));
+// Back to native Apple playback. reload=false when the caller is
+// about to load/reset the element itself (channel switch, sleep
+// timer, playback failure) — clearing the flag is enough there,
+// and reloading would resurrect a stream that should stay stopped.
+function restoreSubtitleHlsForce(reload) {
+  if (!subForceHls) return;
+  subForceHls = false;
+  if (reload) reloadSubtitleStream();
 }
 
 function stopSubtitleCapture() {
@@ -1624,14 +1583,17 @@ function failSubtitles(messageKey, terminateWorker, restoreReload = true) {
   stopSubtitleCapture();
   // Subtitles are not running: the element goes back to plain
   // (non-CORS-mode) loading, exactly as before the tap.
-  restoreSubtitleCrossOrigin(restoreReload);
+  restoreSubtitleHlsForce(restoreReload);
   if (terminateWorker && subWorker) {
     try { subWorker.terminate(); } catch (e) { /* already gone */ }
     subWorker = null;
     subWorkerReady = false;
   }
+  // Overlay only — the same text under the player too was the
+  // duplicated error in Reza's screenshot. Status goes back to
+  // the playing channel; the video itself keeps playing.
   setSubtitleOverlay(S(messageKey));
-  setStatus(S(messageKey), true);
+  if (currentChannel) setStatus(S('nowPlaying') + currentChannel.name);
   updateSubtitleBtn();
 }
 
@@ -1642,7 +1604,7 @@ function stopSubtitles(restoreReload = true) {
   subBusy = false;
   clearSubtitleTimers();
   stopSubtitleCapture();
-  restoreSubtitleCrossOrigin(restoreReload);
+  restoreSubtitleHlsForce(restoreReload);
   if (wasLoading && subWorker) {
     // Tapping again during the model download cancels it; a
     // later tap starts a fresh worker (browser cache keeps any
@@ -1660,14 +1622,14 @@ function stopSubtitles(restoreReload = true) {
 // loads: captions keep running across channel changes (the
 // audio graph is per-element, not per-channel), but buffered
 // audio and the silence verdict belong to the old channel and
-// must not leak into the new one. The crossOrigin attribute is
+// must not leak into the new one. The hls.js force flag is
 // decided here too, while it can still take effect on the
 // upcoming load with no extra reload: kept/set for a CORS-known
 // channel on the native-first path (Apple/Safari), cleared
-// otherwise — a known no-CORS channel must never load in CORS
-// mode, and it gets the honest message immediately instead of
-// after a silence verdict. (currentChannel is already the new
-// channel when play() calls this.)
+// otherwise — a known no-CORS channel gets the honest message
+// immediately instead of after a silence verdict.
+// (currentChannel is already the new channel when play() calls
+// this.)
 function onSubtitleChannelChange() {
   resetSubtitleBuffer();
   subSilenceSamples = 0;
@@ -1676,16 +1638,15 @@ function onSubtitleChannelChange() {
   subLastAdvanceAt = Date.now();
   if (subState === 'loading' || subState === 'on') {
     if (!subtitleCorsKnown() || channelEmbedUrl(currentChannel)) {
-      clearSubtitleCrossOrigin();
+      // play() is about to load the new channel itself: clear the
+      // force flag, no reload from here.
+      subForceHls = false;
       failSubtitles('subtitleNoAudio', false, false);
       return;
     }
-    if (preferNativeHls()) {
-      video.crossOrigin = 'anonymous';
-      subCrossOrigin = true;
-    } else {
-      clearSubtitleCrossOrigin();
-    }
+    // Keep/set the hls.js force on Apple so the upcoming load
+    // (play/cycleQuality) feeds the tap; clear it elsewhere.
+    subForceHls = preferNativeHls() && subtitleHlsJsAvailable();
   }
   if (subState === 'on') setSubtitleOverlay(S('subtitleListening'));
   else if (subState === 'error') {
@@ -1990,8 +1951,8 @@ async function toggleSubtitles() {
     failSubtitles('subtitleUnsupported', false);
     return;
   }
-  // Known no-CORS channel: the tap can never get audio, and
-  // crossOrigin would break native playback — honest message
+  // Known no-CORS channel: the tap can never get audio —
+  // honest message
   // immediately, no model download, no silence wait. (The
   // button is hidden for these channels; this is the guard for
   // every other path that lands here.)
@@ -2006,12 +1967,15 @@ async function toggleSubtitles() {
   setSubtitleOverlay(subWorkerReady ? S('subtitleListening') : subtitleLoadingText(),
     subWorkerReady ? null : 0);
   updateSubtitleBtn();
-  // iOS native HLS: reload the stream in CORS mode so the Web
-  // Audio tap may receive real audio instead of exact zeros.
-  // No-op on the hls.js path. The reload blip overlaps the
-  // model download; a failed CORS load falls back to plain
-  // playback inside reloadSubtitleStream().
-  applySubtitleCrossOrigin();
+  // Apple native HLS: switch playback to hls.js (MSE) so the
+  // Web Audio tap receives real audio instead of WebKit's exact
+  // zeros. Synchronous inside the tap so play() keeps the user
+  // gesture. Old iOS without ManagedMediaSource: honest
+  // message, video untouched. No-op on the hls.js path.
+  if (!applySubtitleHlsForce()) {
+    failSubtitles('subtitleIosUnsupported', false, false);
+    return;
+  }
   if (session !== subSession || subState !== 'loading') return;
   try {
     // Create/resume the audio graph inside the tap gesture so the
@@ -3600,8 +3564,8 @@ function loadStream(url, seq) {
   // ERROR handler below falls back to native playback once.
   const nativeOk = isHls && !!video.canPlayType('application/vnd.apple.mpegurl');
   const hlsJsOk = isHls && window.Hls && window.Hls.isSupported();
-  const useNativeAttempt = noCors && nativeOk && !preferNativeHls();
-  const useNative = !useNativeAttempt && nativeOk && (!hlsJsOk || preferNativeHls());
+  const useNativeAttempt = noCors && nativeOk && !preferNativeHls() && !subForceHls;
+  const useNative = !useNativeAttempt && nativeOk && (!hlsJsOk || (preferNativeHls() && !subForceHls));
   const useHls = !useNativeAttempt && !useNative && hlsJsOk;
   // Token + handlers first, resource second: a stale error queued
   // by the previous channel can then be told apart from this
@@ -3634,6 +3598,15 @@ function loadStream(url, seq) {
     });
     hls.on(window.Hls.Events.ERROR, (_e, data) => {
       if (data.fatal && isActiveLoad(load)) {
+        // Subtitles forced hls.js on Apple and it died: subtitles
+        // fail honestly and native playback is restored (one
+        // reload inside failSubtitles) — video keeps playing.
+        if (subForceHls && (subState === 'loading' || subState === 'on')) {
+          try { inst.destroy(); } catch (e) { /* already dead */ }
+          if (hls === inst) hls = null;
+          failSubtitles('subtitleNoAudio', false);
+          return;
+        }
         // hls.js could not load it (typically a stream without CORS)
         // but the browser can play HLS natively: try that once.
         if (nativeOk && !inst._nativeTried && (!data.type || data.type === window.Hls.ErrorTypes.NETWORK_ERROR)) {
