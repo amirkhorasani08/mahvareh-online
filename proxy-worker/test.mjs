@@ -17,7 +17,7 @@ const SECRET = 'test-secret-not-real';
 const GEM = 'https://cp12.adabmedia.com/hls/live1/stream.m3u8';
 
 // --- allowlist ---
-check('allowlist: 35 entries mirrored from NO_CORS_HOSTS', ALLOW_HOSTS.length === 35,
+check('allowlist: 24 entries mirrored from NO_CORS_HOSTS', ALLOW_HOSTS.length === 24,
   String(ALLOW_HOSTS.length));
 check('allowlist: cp12 (GEM Series) allowed', isAllowedUpstream(GEM));
 check('allowlist: subdomain of abntv.live allowed',

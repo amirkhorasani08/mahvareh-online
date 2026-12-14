@@ -91,7 +91,23 @@
           <button type="button" class="quality-btn tool-btn" id="shareBtn"></button>
           <button type="button" class="quality-btn tool-btn rec-btn" id="recBtn"></button>
           <button type="button" class="quality-btn tool-btn subtitle-btn" id="subtitleBtn" aria-pressed="false"></button>
+          <button type="button" class="quality-btn tool-btn sub-gear-btn" id="subSettingsBtn" aria-expanded="false" aria-label="تنظیمات زیرنویس">⚙</button>
           <button type="button" class="quality-btn tool-btn vlc-btn" id="vlcBtn" hidden></button>
+        </div>
+        <!-- Subtitle settings (2026-12-14): channel language,
+             output (same / translate to English), caption size.
+             Labels/options are filled by renderSubtitleSettings. -->
+        <div class="sub-settings" id="subSettings" hidden>
+          <label class="sub-set-row"><span id="subLangLabel"></span>
+            <select id="subLangSelect"></select></label>
+          <label class="sub-set-row"><span id="subOutputLabel"></span>
+            <select id="subOutputSelect"></select></label>
+          <div class="sub-set-row"><span id="subSizeLabel"></span>
+            <span class="sub-size-btns">
+              <button type="button" data-sub-size="small" aria-pressed="false"></button>
+              <button type="button" data-sub-size="medium" aria-pressed="false"></button>
+              <button type="button" data-sub-size="large" aria-pressed="false"></button>
+            </span></div>
         </div>
         <button type="button" class="report-btn" id="reportBtn">پخش نمی‌شه؟ گزارش بده</button>
       </div>

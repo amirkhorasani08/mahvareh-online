@@ -52,6 +52,17 @@ function makeEl(tag = 'div') {
     pause() {},
     play() { return Promise.resolve(); },
     scrollIntoView() {},
+    querySelectorAll(sel) {
+      if (sel === '[data-sub-size]') {
+        if (!this._sizeBtns) {
+          this._sizeBtns = ['small', 'medium', 'large'].map((v) => {
+            const b = makeEl('button'); b.dataset.subSize = v; return b;
+          });
+        }
+        return this._sizeBtns;
+      }
+      return [];
+    },
     // Native-HLS capable (Android Chrome / recent desktop Chrome /
     // iOS): no-CORS rows are VISIBLE and attempted natively, so the
     // fas count is the full 470. Sections below flip this per case.
@@ -565,9 +576,9 @@ check('subtitles: Apple segment mode — video untouched, no tap/hls force',
   && FakeHls.instances.length === 0 && videoEl.src === sandbox.__subch.url
   && !!subCtx && subCtx.sourceCount === 0 && ev('subCaptureConnected') === false);
 subWorker.onmessage({ data: { type: 'progress', file: 'onnx/encoder_model_quantized.onnx', loaded: 50, total: 100 } });
-check('subtitles: download progress shown (overlay + bar + button)',
-  ev('subProgressPct') === 50 && getEl('subtitleText').textContent.includes('۵۰')
-  && getEl('subtitleProgressBar').style.width === '50%'
+check('subtitles: download progress on button only, nothing over video',
+  ev('subProgressPct') === 50 && getEl('subtitleOverlay').hidden === true
+  && getEl('subtitleText').textContent === ''
   && getEl('subtitleBtn').textContent.includes('۵۰'),
   getEl('subtitleText').textContent + ' / ' + getEl('subtitleBtn').textContent);
 subWorker.onmessage({ data: { type: 'ready' } });
@@ -577,12 +588,23 @@ check('subtitles: ready starts segment fetch (lowest variant, live edge)',
   && __fetched.some((u) => u.endsWith('/s11.ts'))
   && __fetched.some((u) => u.endsWith('/s12.ts'))
   && !__fetched.some((u) => u.endsWith('/s10.ts'))
-  && getEl('subtitleText').textContent.includes('گوش دادن'),
+  && getEl('subtitleOverlay').hidden === true
+  && !getEl('subtitleText').textContent.includes('گوش دادن'),
   __fetched.join(','));
 const transcribeMsg = subWorker.messages.find((m) => m.type === 'transcribe');
 check('subtitles: segment PCM window downsampled to 16kHz for worker',
   !!transcribeMsg && transcribeMsg.audio.length === 128000 && ev('subBusy') === true
+  && transcribeMsg.language === 'auto' && transcribeMsg.task === 'transcribe'
   && subCtx.decoded.length === 2 && subCtx.decoded[0][0] === 0xff);
+// Settings (2026-12-14): persist + apply; Iran Intl CORS channel
+// shows record/CC/gear.
+ev("subSettings.lang = 'en'; subSettings.output = 'en'; subSettings.size = 'large'; saveSubtitleSettings(); renderSubtitleSettings();");
+check('subtitles: settings persisted to localStorage + size applied',
+  JSON.parse(store.get('msat_sub_settings_v1')).lang === 'en'
+  && JSON.parse(store.get('msat_sub_settings_v1')).output === 'en'
+  && getEl('subtitleText').style.fontSize === '22px'
+  && getEl('subtitleOverlay').dir === 'ltr');
+ev("subSettings.lang = 'auto'; subSettings.output = 'same'; subSettings.size = 'medium'; saveSubtitleSettings(); renderSubtitleSettings();");
 check('subtitles: downsample unit (48k -> 16k)',
   ev('subtitleDownsample(new Float32Array(48000).fill(0.1), 48000).length') === 16000);
 subWorker.onmessage({ data: { type: 'result', id: transcribeMsg.id, text: 'این یک زیرنویس آزمایشی است', ms: 10 } });
@@ -595,6 +617,11 @@ check('subtitles: toggle off stops segments, video untouched',
   ev('subState') === 'off' && ev('subSegTimer') === null
   && videoEl.src === sandbox.__subch.url
   && subWorker.terminated === false && getEl('subtitleOverlay').hidden === true);
+sandbox.__iranIntl = { id: 'fas|https://d234zyvf3b6a4t.cloudfront.net/out/v1/abe3211a88b84dafa7a48b8fb2678895/index.m3u8', feed: 'fas', name: 'ایران اینترنشنال', url: 'https://d234zyvf3b6a4t.cloudfront.net/out/v1/abe3211a88b84dafa7a48b8fb2678895/index.m3u8', logo: '', group: 'اخبار', tvgId: null };
+ev('play(__iranIntl)');
+check('subtitles: Iran International shows record + CC + gear buttons',
+  getEl('recBtn').hidden === false && getEl('subtitleBtn').hidden === false
+  && getEl('subSettingsBtn').hidden === false && getEl('vlcBtn').hidden === true);
 // Known no-CORS channel: immediate honest message, no fetch.
 sandbox.__nocorsCh = { id: 'fas|https://cp12.adabmedia.com/hls/live1/stream.m3u8', feed: 'fas', name: 'جم سریس (سرور ایران)', url: 'https://cp12.adabmedia.com/hls/live1/stream.m3u8', logo: '', group: '', tvgId: null };
 ev('currentChannel = __nocorsCh; currentStreamUrl = __nocorsCh.url');

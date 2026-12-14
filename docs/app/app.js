@@ -140,14 +140,22 @@ const I18N = {
     recSegmentMode: 'در حال ضبط تکه‌ای (TS)…',
     recSegOffset: 'ضبط تکه‌ای ممکنه چند ثانیه با چیزی که می‌بینی اختلاف داشته باشه',
     subtitleLabel: 'زیرنویس زنده',
-    subtitleLoading: 'در حال دانلود مدل زیرنویس… {pct}٪',
-    subtitleListening: 'در حال گوش دادن…',
     subtitleNoChannel: 'اول یه شبکه رو پخش کن، بعد زیرنویس زنده رو بزن.',
     subtitleUnsupported: 'زیرنویس زنده تو این مرورگر پشتیبانی نمی‌شه.',
     subtitleNoAudio: 'صدای این شبکه برای زیرنویس در دسترس نیست — یه شبکه‌ی دیگه رو امتحان کن.',
     subtitleIosUnsupported: 'زیرنویس زنده روی این آیفون پشتیبانی نمی‌شه — روی اندروید یا دسکتاپ امتحان کن.',
     subtitleLoadFail: 'دانلود مدل زیرنویس نشد — اینترنت رو چک کن و دوباره بزن.',
     subtitleFail: 'زیرنویس زنده متوقف شد — دوباره بزن تا از نو شروع بشه.',
+    subtitleSettings: 'تنظیمات زیرنویس',
+    subLangLabel: 'زبان شبکه',
+    subLangAuto: 'خودکار',
+    subOutputLabel: 'خروجی زیرنویس',
+    subOutputSame: 'همان زبان شبکه',
+    subOutputEn: 'ترجمه به انگلیسی',
+    subSizeLabel: 'اندازه‌ی زیرنویس',
+    subSizeSmall: 'کوچک',
+    subSizeMedium: 'متوسط',
+    subSizeLarge: 'بزرگ',
     vlcLabel: 'پخش در VLC',
     proxyLabel: 'پخش با پروکسی',
     nativeFail: 'پخش مستقیم این شبکه نشد — می‌تونی با VLC امتحان کنی یا منبع دیگه رو بزنی.',
@@ -209,14 +217,22 @@ const I18N = {
     recSegmentMode: 'Recording segments (TS)…',
     recSegOffset: 'Segment recording may be a few seconds ahead of what you see',
     subtitleLabel: 'Live captions',
-    subtitleLoading: 'Downloading the caption model… {pct}%',
-    subtitleListening: 'Listening…',
     subtitleNoChannel: 'Play a channel first, then tap Live captions.',
     subtitleUnsupported: 'Live captions are not supported in this browser.',
     subtitleNoAudio: 'This channel’s audio is not available for captions — try another channel.',
     subtitleIosUnsupported: 'Live captions are not supported on this iPhone — try Android or desktop.',
     subtitleLoadFail: 'Couldn’t download the caption model — check your connection and tap again.',
     subtitleFail: 'Live captions stopped — tap again to restart.',
+    subtitleSettings: 'Caption settings',
+    subLangLabel: 'Channel language',
+    subLangAuto: 'Auto',
+    subOutputLabel: 'Caption output',
+    subOutputSame: 'Same as channel',
+    subOutputEn: 'Translate to English',
+    subSizeLabel: 'Caption size',
+    subSizeSmall: 'Small',
+    subSizeMedium: 'Medium',
+    subSizeLarge: 'Large',
     vlcLabel: 'Play in VLC',
     proxyLabel: 'Play via proxy',
     nativeFail: 'Direct playback failed — try VLC or another source.',
@@ -278,14 +294,22 @@ const I18N = {
     recSegmentMode: '正在分段录制 (TS)…',
     recSegOffset: '分段录制可能比您看到的画面快几秒',
     subtitleLabel: '实时字幕',
-    subtitleLoading: '正在下载字幕模型… {pct}%',
-    subtitleListening: '正在聆听…',
     subtitleNoChannel: '请先播放一个频道，再点击实时字幕。',
     subtitleUnsupported: '此浏览器不支持实时字幕。',
     subtitleNoAudio: '此频道的音频无法用于字幕——请试试其他频道。',
     subtitleIosUnsupported: '此 iPhone 不支持实时字幕——请在 Android 或桌面端试试。',
     subtitleLoadFail: '字幕模型下载失败——请检查网络后重试。',
     subtitleFail: '实时字幕已停止——再次点击重新开始。',
+    subtitleSettings: '字幕设置',
+    subLangLabel: '频道语言',
+    subLangAuto: '自动',
+    subOutputLabel: '字幕输出',
+    subOutputSame: '与频道相同',
+    subOutputEn: '翻译成英语',
+    subSizeLabel: '字幕大小',
+    subSizeSmall: '小',
+    subSizeMedium: '中',
+    subSizeLarge: '大',
     vlcLabel: '用 VLC 播放',
     proxyLabel: '通过代理播放',
     nativeFail: '直接播放失败——可以试试 VLC 或其他来源。',
@@ -347,14 +371,22 @@ const I18N = {
     recSegmentMode: 'جارٍ تسجيل المقاطع (TS)…',
     recSegOffset: 'قد يكون تسجيل المقاطع متقدماً بضع ثوانٍ عما تشاهده',
     subtitleLabel: 'ترجمة مباشرة',
-    subtitleLoading: 'جارٍ تنزيل نموذج الترجمة… {pct}٪',
-    subtitleListening: 'جارٍ الاستماع…',
     subtitleNoChannel: 'شغّل قناة أولاً، ثم اضغط «ترجمة مباشرة».',
     subtitleUnsupported: 'الترجمة المباشرة غير مدعومة في هذا المتصفح.',
     subtitleNoAudio: 'صوت هذه القناة غير متاح للترجمة — جرّب قناة أخرى.',
     subtitleIosUnsupported: 'الترجمة المباشرة غير مدعومة على هذا الآيفون — جرّب أندرويد أو سطح المكتب.',
     subtitleLoadFail: 'تعذّر تنزيل نموذج الترجمة — تحقق من الاتصال واضغط مجدداً.',
     subtitleFail: 'توقفت الترجمة المباشرة — اضغط مجدداً لإعادة البدء.',
+    subtitleSettings: 'إعدادات الترجمة',
+    subLangLabel: 'لغة القناة',
+    subLangAuto: 'تلقائي',
+    subOutputLabel: 'إخراج الترجمة',
+    subOutputSame: 'نفس لغة القناة',
+    subOutputEn: 'ترجمة إلى الإنجليزية',
+    subSizeLabel: 'حجم الترجمة',
+    subSizeSmall: 'صغير',
+    subSizeMedium: 'متوسط',
+    subSizeLarge: 'كبير',
     vlcLabel: 'تشغيل في VLC',
     proxyLabel: 'التشغيل عبر البروكسي',
     nativeFail: 'فشل التشغيل المباشر — جرّب VLC أو مصدرًا آخر.',
@@ -416,14 +448,22 @@ const I18N = {
     recSegmentMode: 'Запись сегментов (TS)…',
     recSegOffset: 'Запись сегментов может на несколько секунд опережать то, что вы видите',
     subtitleLabel: 'Живые субтитры',
-    subtitleLoading: 'Загрузка модели субтитров… {pct}%',
-    subtitleListening: 'Слушаю…',
     subtitleNoChannel: 'Сначала запустите канал, затем нажмите «Живые субтитры».',
     subtitleUnsupported: 'Живые субтитры не поддерживаются в этом браузере.',
     subtitleNoAudio: 'Звук этого канала недоступен для субтитров — попробуйте другой канал.',
     subtitleIosUnsupported: 'Живые субтитры не поддерживаются на этом iPhone — попробуйте Android или компьютер.',
     subtitleLoadFail: 'Не удалось загрузить модель субтитров — проверьте соединение и нажмите ещё раз.',
     subtitleFail: 'Живые субтитры остановлены — нажмите ещё раз, чтобы начать заново.',
+    subtitleSettings: 'Настройки субтитров',
+    subLangLabel: 'Язык канала',
+    subLangAuto: 'Авто',
+    subOutputLabel: 'Вывод субтитров',
+    subOutputSame: 'Как на канале',
+    subOutputEn: 'Перевод на английский',
+    subSizeLabel: 'Размер субтитров',
+    subSizeSmall: 'Мелкий',
+    subSizeMedium: 'Средний',
+    subSizeLarge: 'Крупный',
     vlcLabel: 'Открыть в VLC',
     proxyLabel: 'Воспроизвести через прокси',
     nativeFail: 'Прямое воспроизведение не удалось — попробуйте VLC или другой источник.',
@@ -501,6 +541,10 @@ const sleepBtn = document.getElementById('sleepBtn');
 const shareBtn = document.getElementById('shareBtn');
 const recBtn = document.getElementById('recBtn');
 const subtitleBtn = document.getElementById('subtitleBtn');
+const subSettingsBtn = document.getElementById('subSettingsBtn');
+const subSettingsPanel = document.getElementById('subSettings');
+const subLangSelect = document.getElementById('subLangSelect');
+const subOutputSelect = document.getElementById('subOutputSelect');
 const vlcBtn = document.getElementById('vlcBtn');
 const embedFrame = document.getElementById('embedFrame');
 const subtitleOverlay = document.getElementById('subtitleOverlay');
@@ -853,6 +897,7 @@ function applyLang(l) {
   if (shareBtn) { shareBtn.textContent = '↗ ' + S('shareLabel'); shareBtn.setAttribute('aria-label', S('shareLabel')); }
   if (recBtn) updateRecBtn();
   updateSubtitleBtn();
+  renderSubtitleSettings();
   if (continueTitleEl) continueTitleEl.textContent = S('continueTitle');
   updateSleepBtn();
   searchEl.placeholder = S('searchPh');
@@ -1467,6 +1512,73 @@ let subSegSeen = new Set();
 let subSegFailures = 0;
 let subDecodeCtx = null;
 
+// Subtitle settings (2026-12-14, Reza): channel language
+// (auto-detect default — forced 'fa' garbled English channels),
+// output (same language, or Whisper translate-to-English; no
+// free in-browser model translates INTO Persian, so that is
+// not offered), caption size. Persisted; language/output apply
+// to the next audio window, size immediately.
+const SUB_SETTINGS_KEY = 'msat_sub_settings_v1';
+const SUB_LANGS = ['auto', 'fa', 'en', 'ar', 'tr', 'ur', 'ps'];
+const SUB_LANG_NAMES = { fa: 'فارسی', en: 'English', ar: 'العربية', tr: 'Türkçe', ur: 'اردو', ps: 'پښتو / دری' };
+const SUB_SIZES = { small: 14, medium: 17, large: 22 };
+let subSettings = { lang: 'auto', output: 'same', size: 'medium' };
+try {
+  const saved = JSON.parse(localStorage.getItem(SUB_SETTINGS_KEY) || '{}');
+  if (SUB_LANGS.includes(saved.lang)) subSettings.lang = saved.lang;
+  if (saved.output === 'en' || saved.output === 'same') subSettings.output = saved.output;
+  if (SUB_SIZES[saved.size]) subSettings.size = saved.size;
+} catch (e) { /* defaults */ }
+
+function saveSubtitleSettings() {
+  try { localStorage.setItem(SUB_SETTINGS_KEY, JSON.stringify(subSettings)); } catch (e) { /* in-memory */ }
+}
+
+function applySubtitleSettings() {
+  if (subtitleTextEl) subtitleTextEl.style.fontSize = SUB_SIZES[subSettings.size] + 'px';
+  if (subtitleOverlay) {
+    const ltr = subSettings.output === 'en' || subSettings.lang === 'en' || subSettings.lang === 'tr';
+    subtitleOverlay.dir = ltr ? 'ltr' : 'rtl';
+  }
+}
+
+function renderSubtitleSettings() {
+  if (subSettingsBtn) subSettingsBtn.setAttribute('aria-label', S('subtitleSettings'));
+  if (!subSettingsPanel) return;
+  const langLabel = document.getElementById('subLangLabel');
+  const outLabel = document.getElementById('subOutputLabel');
+  const sizeLabel = document.getElementById('subSizeLabel');
+  if (langLabel) langLabel.textContent = S('subLangLabel');
+  if (outLabel) outLabel.textContent = S('subOutputLabel');
+  if (sizeLabel) sizeLabel.textContent = S('subSizeLabel');
+  if (subLangSelect) {
+    subLangSelect.innerHTML = '';
+    SUB_LANGS.forEach((code) => {
+      const opt = document.createElement('option');
+      opt.value = code;
+      opt.textContent = code === 'auto' ? S('subLangAuto') : SUB_LANG_NAMES[code];
+      subLangSelect.appendChild(opt);
+    });
+    subLangSelect.value = subSettings.lang;
+  }
+  if (subOutputSelect) {
+    subOutputSelect.innerHTML = '';
+    [['same', S('subOutputSame')], ['en', S('subOutputEn')]].forEach(([value, text]) => {
+      const opt = document.createElement('option');
+      opt.value = value;
+      opt.textContent = text;
+      subOutputSelect.appendChild(opt);
+    });
+    subOutputSelect.value = subSettings.output;
+  }
+  subSettingsPanel.querySelectorAll('[data-sub-size]').forEach((btn) => {
+    btn.textContent = S('subSize' + btn.dataset.subSize[0].toUpperCase() + btn.dataset.subSize.slice(1));
+    btn.classList.toggle('on', btn.dataset.subSize === subSettings.size);
+    btn.setAttribute('aria-pressed', btn.dataset.subSize === subSettings.size ? 'true' : 'false');
+  });
+  applySubtitleSettings();
+}
+
 function subtitleSupported() {
   const AC = window.AudioContext || window.webkitAudioContext;
   return !!(subtitleBtn && typeof Worker !== 'undefined' && AC);
@@ -1501,10 +1613,6 @@ function setSubtitleOverlay(text, pct) {
       subtitleProgressEl.hidden = true;
     }
   }
-}
-
-function subtitleLoadingText() {
-  return S('subtitleLoading').replace('{pct}', num(subProgressPct));
 }
 
 function clearSubtitleTimers() {
@@ -1665,7 +1773,7 @@ function onSubtitleChannelChange() {
     if (subtitleSegmentMode() && subState === 'on') startSubtitleSegments();
     else if (subtitleSegmentMode()) stopSubtitleSegments();
   }
-  if (subState === 'on') setSubtitleOverlay(S('subtitleListening'));
+  if (subState === 'on') setSubtitleOverlay(null);
   else if (subState === 'error') {
     subState = 'off';
     setSubtitleOverlay(null);
@@ -1694,7 +1802,8 @@ function handleSubtitleProgress(msg, session) {
     subProgressPct = Math.max(subProgressPct, Math.floor(msg.progress));
   }
   subProgressPct = Math.min(99, subProgressPct);
-  setSubtitleOverlay(subtitleLoadingText(), subProgressPct);
+  // Download progress lives on the CC button only — no text
+  // over the video (Reza, 2026-12-14).
   updateSubtitleBtn();
   armSubtitleLoadTimer(session);
 }
@@ -1704,7 +1813,11 @@ function dispatchSubtitleAudio(audio) {
   subBusy = true;
   const id = ++subJobId;
   try {
-    subWorker.postMessage({ type: 'transcribe', id, audio }, [audio.buffer]);
+    subWorker.postMessage({
+      type: 'transcribe', id, audio,
+      language: subSettings.lang,
+      task: subSettings.output === 'en' ? 'translate' : 'transcribe',
+    }, [audio.buffer]);
   } catch (e) {
     subBusy = false;
     failSubtitles('subtitleFail', true);
@@ -1719,10 +1832,10 @@ function handleSubtitleResult(msg, session) {
     setSubtitleOverlay(text);
     if (subCaptionTimer) clearTimeout(subCaptionTimer);
     subCaptionTimer = setTimeout(() => {
-      if (subState === 'on') setSubtitleOverlay(S('subtitleListening'));
+      if (subState === 'on') setSubtitleOverlay(null);
     }, 12000);
   } else {
-    setSubtitleOverlay(S('subtitleListening'));
+    setSubtitleOverlay(null);
   }
   if (subPendingAudio) {
     const next = subPendingAudio;
@@ -1747,7 +1860,7 @@ function ensureSubtitleWorker(session) {
       subProgressPct = 100;
       if (subtitleSegmentMode()) startSubtitleSegments();
       else connectSubtitleCapture();
-      setSubtitleOverlay(S('subtitleListening'));
+      setSubtitleOverlay(null);
       updateSubtitleBtn();
     } else if (msg.type === 'result') {
       handleSubtitleResult(msg, session);
@@ -2293,8 +2406,7 @@ async function toggleSubtitles() {
   subState = 'loading';
   subProgressPct = subWorkerReady ? 100 : 0;
   subProgressFiles = new Map();
-  setSubtitleOverlay(subWorkerReady ? S('subtitleListening') : subtitleLoadingText(),
-    subWorkerReady ? null : 0);
+  setSubtitleOverlay(null);
   updateSubtitleBtn();
   if (session !== subSession || subState !== 'loading') return;
   try {
@@ -2320,7 +2432,7 @@ async function toggleSubtitles() {
       subState = 'on';
       if (subtitleSegmentMode()) startSubtitleSegments();
       else connectSubtitleCapture();
-      setSubtitleOverlay(S('subtitleListening'));
+      setSubtitleOverlay(null);
       updateSubtitleBtn();
       return;
     }
@@ -2332,6 +2444,37 @@ async function toggleSubtitles() {
   }
 }
 if (subtitleBtn) subtitleBtn.addEventListener('click', () => { toggleSubtitles(); });
+if (subSettingsBtn && subSettingsPanel) {
+  subSettingsBtn.addEventListener('click', () => {
+    subSettingsPanel.hidden = !subSettingsPanel.hidden;
+    subSettingsBtn.setAttribute('aria-expanded', subSettingsPanel.hidden ? 'false' : 'true');
+    if (!subSettingsPanel.hidden) renderSubtitleSettings();
+  });
+}
+if (subLangSelect) subLangSelect.addEventListener('change', () => {
+  if (SUB_LANGS.includes(subLangSelect.value)) {
+    subSettings.lang = subLangSelect.value;
+    saveSubtitleSettings();
+    applySubtitleSettings();
+  }
+});
+if (subOutputSelect) subOutputSelect.addEventListener('change', () => {
+  subSettings.output = subOutputSelect.value === 'en' ? 'en' : 'same';
+  saveSubtitleSettings();
+  applySubtitleSettings();
+});
+if (subSettingsPanel) {
+  subSettingsPanel.querySelectorAll('[data-sub-size]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (SUB_SIZES[btn.dataset.subSize]) {
+        subSettings.size = btn.dataset.subSize;
+        saveSubtitleSettings();
+        renderSubtitleSettings();
+      }
+    });
+  });
+}
+renderSubtitleSettings();
 // Once the media-element source exists, the audible channel audio
 // flows through this context even with subtitles off. If the OS
 // suspends it (call, backgrounding), resume on playback so the
@@ -4025,6 +4168,8 @@ function play(c, keepTried) {
   if (vlcBtn) vlcBtn.hidden = !noCors || proxyMode || isEmbed;
   if (recBtn) recBtn.hidden = !dataAccess || isEmbed;
   if (subtitleBtn) subtitleBtn.hidden = !dataAccess || isEmbed;
+  if (subSettingsBtn) subSettingsBtn.hidden = !dataAccess || isEmbed;
+  if ((!dataAccess || isEmbed) && subSettingsPanel) subSettingsPanel.hidden = true;
   if (pipBtn) pipBtn.hidden = !PIP_SUPPORTED || isEmbed;
   if (audioBtn) audioBtn.hidden = isEmbed;
   pushHistory(c);
