@@ -1493,6 +1493,7 @@ let subWorker = null;
 let subWorkerReady = false;
 let subSession = 0;
 let subJobId = 0;
+let subJobSession = 0;
 let subBusy = false;
 let subPendingAudio = null;
 let subAudioCtx = null;
@@ -1588,6 +1589,223 @@ async function translateCaption(text, tl) {
   if (trCache.size >= TR_CACHE_MAX) trCache.delete(trCache.keys().next().value);
   trCache.set(key, out);
   return out;
+}
+
+// --- Server speech recognition (test, 2026-12-14) ---
+// Default engine for live subtitles / live translate: each ~3 s
+// window (0.5 s overlap) is sent as a 16 kHz mono 16-bit WAV to the
+// os-stt Cloudflare Worker (Workers AI whisper-large-v3-turbo, and
+// m2m100 for translation). Up to SRV_MAX_INFLIGHT requests run at
+// once so audio keeps flowing while earlier chunks are still being
+// recognised (the on-device path drops audio while busy); results
+// are shown strictly in send order. Repeated words in the overlap
+// are trimmed. Only when the server falls SRV_QUEUE_MAX windows
+// behind is the oldest waiting window dropped. If the worker fails
+// before any success, or twice in a row, the session falls back to
+// on-device Whisper (model download as before). ?stt=device /
+// ?stt=server picks the engine (remembered); default server.
+const SRV_STT_URL = 'https://os-stt.5s45ut8udt.workers.dev/stt';
+const SRV_WINDOW_S = 3;
+const SRV_OVERLAP_S = 0.5;
+const SRV_MAX_INFLIGHT = 3;
+const SRV_QUEUE_MAX = 8;
+const SRV_TIMEOUT_MS = 15000;
+const SRV_ENGINE_KEY = 'msat_stt_engine';
+let srvFallback = false; // this session fell back to on-device
+let srvGen = 0;
+let srvNextSeq = 0;
+let srvShowSeq = 0;
+let srvInflight = 0;
+let srvQueue = [];
+let srvResults = new Map();
+let srvFailures = 0;
+let srvOk = false;
+let srvPrevText = '';
+let srvCaptions = []; // ordered captions waiting for screen time
+let srvCaptionTimer = null;
+const SRV_CAPTION_MIN_MS = 1200;
+
+function sttEngine() {
+  try {
+    const q = new URLSearchParams(location.search).get('stt');
+    if (q === 'device' || q === 'server') { try { localStorage.setItem(SRV_ENGINE_KEY, q); } catch (e) { /* in-memory */ } return q; }
+    return localStorage.getItem(SRV_ENGINE_KEY) === 'device' ? 'device' : 'server';
+  } catch (e) { return 'server'; }
+}
+
+function sttServerActive() { return !srvFallback && sttEngine() === 'server'; }
+
+function srvReset() {
+  srvGen++;
+  srvNextSeq = 0;
+  srvShowSeq = 0;
+  srvInflight = 0;
+  srvQueue = [];
+  srvResults = new Map();
+  srvFailures = 0;
+  srvOk = false;
+  srvPrevText = '';
+  srvCaptions = [];
+  if (srvCaptionTimer) { clearTimeout(srvCaptionTimer); srvCaptionTimer = null; }
+}
+
+// Float32 [-1,1] mono -> 16-bit PCM WAV bytes.
+function subtitleEncodeWav(pcm, rate) {
+  const n = pcm.length;
+  const buf = new ArrayBuffer(44 + n * 2);
+  const v = new DataView(buf);
+  const str = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVE');
+  str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  str(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) {
+    const x = Math.max(-1, Math.min(1, pcm[i]));
+    v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true);
+  }
+  return new Uint8Array(buf);
+}
+
+// Drop the words the overlap repeated: the longest run (<= 5
+// words) that ends prev and starts cur.
+function srvDedupe(prev, cur) {
+  const norm = (w) => w.replace(/[.,!?؟،؛:«»"'()\-]/g, '').toLowerCase();
+  const a = String(prev || '').trim().split(/\s+/).filter(Boolean);
+  const b = String(cur || '').trim().split(/\s+/).filter(Boolean);
+  for (let k = Math.min(5, a.length, b.length); k >= 1; k--) {
+    let same = true;
+    for (let i = 0; i < k; i++) if (norm(a[a.length - k + i]) !== norm(b[i])) { same = false; break; }
+    if (same) return b.slice(k).join(' ');
+  }
+  return b.join(' ');
+}
+
+function srvRequestParams() {
+  if (subMode === 'translate') return { mode: 'translate', target: TR_TARGET[lang] ? lang : 'fa' };
+  if (subSettings.output === 'en') return { mode: 'translate', target: 'en' };
+  return { mode: 'subtitle', target: 'fa' };
+}
+
+function srvEnqueue(audio) {
+  srvQueue.push({ seq: srvNextSeq++, audio });
+  while (srvQueue.length > SRV_QUEUE_MAX) {
+    const dropped = srvQueue.shift();
+    srvResults.set(dropped.seq, null); // keep ordering moving
+  }
+  srvFlush();
+  srvPump();
+}
+
+function srvPump() {
+  while (srvInflight < SRV_MAX_INFLIGHT && srvQueue.length) {
+    srvInflight++;
+    srvSend(srvQueue.shift(), srvGen, subSession);
+  }
+}
+
+function srvSend(job, gen, session) {
+  const p = srvRequestParams();
+  let url = SRV_STT_URL + '?mode=' + p.mode + '&target=' + p.target;
+  if (subSettings.lang !== 'auto') url += '&lang=' + encodeURIComponent(subSettings.lang);
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) { /* gone */ } }, SRV_TIMEOUT_MS) : null;
+  let status = 0;
+  fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'audio/wav' },
+    body: subtitleEncodeWav(job.audio, SUB_TARGET_RATE),
+    signal: ctrl ? ctrl.signal : undefined,
+  }).then((r) => {
+    status = r.status;
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }).then((data) => {
+    if (gen !== srvGen || session !== subSession) return;
+    srvFailures = 0;
+    srvOk = true;
+    srvResults.set(job.seq, data || null);
+  }).catch(() => {
+    if (gen !== srvGen || session !== subSession) return;
+    srvResults.set(job.seq, null);
+    if (status === 429) return; // rate limited: skip this window only
+    srvFailures++;
+    if (!srvOk || srvFailures >= 2) srvFallbackToDevice(session);
+  }).finally(() => {
+    if (timer) clearTimeout(timer);
+    if (gen !== srvGen || session !== subSession) return;
+    srvInflight = Math.max(0, srvInflight - 1);
+    srvFlush();
+    srvPump();
+  });
+}
+
+function srvFlush() {
+  while (srvResults.has(srvShowSeq)) {
+    const r = srvResults.get(srvShowSeq);
+    srvResults.delete(srvShowSeq);
+    srvShowSeq++;
+    if (r && subState === 'on') srvShow(r);
+  }
+}
+
+function srvShow(r) {
+  const raw = String(r.text || '').trim();
+  const text = srvDedupe(srvPrevText, raw);
+  if (raw) srvPrevText = raw;
+  if (!text) return;
+  const translated = String(r.translated || '').trim();
+  if (subMode === 'translate') {
+    if (translated && translated !== raw) {
+      trSeq++; // a late network translation must not overwrite this one
+      trLastSource = raw;
+      srvCaption(translated);
+    } else {
+      showTranslatedCaption(text, subSession); // existing Google/MyMemory chain
+    }
+  } else if (subSettings.output === 'en') {
+    srvCaption(translated || text);
+  } else {
+    srvCaption(text);
+  }
+}
+
+// Results that land together (a slow chunk releasing faster ones
+// behind it) each get SRV_CAPTION_MIN_MS on screen instead of
+// flashing by; when more than 3 wait, the oldest are merged.
+function srvCaption(text) {
+  srvCaptions.push(text);
+  if (srvCaptions.length > 3) srvCaptions = [srvCaptions.slice(0, -2).join(' ')].concat(srvCaptions.slice(-2));
+  if (!srvCaptionTimer) srvCaptionNext();
+}
+
+function srvCaptionNext() {
+  srvCaptionTimer = null;
+  if (!srvCaptions.length || subState !== 'on') return;
+  showCaption(srvCaptions.shift());
+  srvCaptionTimer = setTimeout(srvCaptionNext, SRV_CAPTION_MIN_MS);
+}
+
+// Server failed: continue this session with on-device Whisper.
+function srvFallbackToDevice(session) {
+  if (srvFallback || session !== subSession) return;
+  srvFallback = true;
+  srvReset();
+  stopSubtitleCapture();
+  stopSubtitleSegments();
+  if (subWorkerReady && subWorker) {
+    subState = 'on';
+    if (subtitleSegmentMode()) startSubtitleSegments();
+    else connectSubtitleCapture();
+    updateSubtitleBtn();
+    return;
+  }
+  subState = 'loading';
+  subProgressPct = 0;
+  subProgressFiles = new Map();
+  updateSubtitleBtn();
+  const worker = ensureSubtitleWorker(session);
+  armSubtitleLoadTimer(session);
+  worker.postMessage({ type: 'load' });
 }
 
 function showCaption(text) {
@@ -1796,6 +2014,7 @@ function stopSubtitleCapture() {
 
 function failSubtitles(messageKey, terminateWorker, restoreReload = true) {
   subSession++;
+  srvReset();
   subState = 'error';
   subBusy = false;
   clearSubtitleTimers();
@@ -1820,6 +2039,7 @@ function failSubtitles(messageKey, terminateWorker, restoreReload = true) {
 function stopSubtitles(restoreReload = true) {
   const wasLoading = subState === 'loading';
   subSession++;
+  srvReset();
   subState = 'off';
   subBusy = false;
   clearSubtitleTimers();
@@ -1853,6 +2073,7 @@ function stopSubtitles(restoreReload = true) {
 // this.)
 function onSubtitleChannelChange() {
   resetSubtitleBuffer();
+  srvReset();
   subSilenceSamples = 0;
   subHeardAudio = false;
   subLastVideoTime = null;
@@ -1909,6 +2130,7 @@ function handleSubtitleProgress(msg, session) {
 function dispatchSubtitleAudio(audio) {
   if (!subWorker || !subWorkerReady) return;
   subBusy = true;
+  subJobSession = subSession;
   const id = ++subJobId;
   try {
     subWorker.postMessage({
@@ -1942,7 +2164,7 @@ function handleSubtitleResult(msg, session) {
 
 function ensureSubtitleWorker(session) {
   if (subWorker) return subWorker;
-  const worker = new Worker('subtitles-worker.js?v=36', { type: 'module' });
+  const worker = new Worker('subtitles-worker.js?v=37', { type: 'module' });
   subWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
@@ -1959,7 +2181,9 @@ function ensureSubtitleWorker(session) {
       setSubtitleOverlay(null);
       updateSubtitleBtn();
     } else if (msg.type === 'result') {
-      handleSubtitleResult(msg, session);
+      // The job's own session: a reused worker's closure session is
+      // stale after an off/on toggle, which dropped every caption.
+      handleSubtitleResult(msg, subJobSession);
     } else if (msg.type === 'error') {
       if (session !== subSession) return;
       failSubtitles(msg.stage === 'load' ? 'subtitleLoadFail' : 'subtitleFail', true);
@@ -2152,8 +2376,10 @@ function handleSubtitlePcm(chunk, rateOverride, fromSegments) {
   }
   subPcmChunks.push(chunk);
   subPcmLength += chunk.length;
-  const windowSamples = Math.floor(SUB_WINDOW_S * rate);
-  const dropSamples = Math.floor((SUB_WINDOW_S - SUB_OVERLAP_S) * rate);
+  const server = sttServerActive();
+  const winS = server ? SRV_WINDOW_S : SUB_WINDOW_S;
+  const windowSamples = Math.floor(winS * rate);
+  const dropSamples = Math.floor((winS - (server ? SRV_OVERLAP_S : SUB_OVERLAP_S)) * rate);
   while (subPcmLength >= windowSamples && subState === 'on') {
     const win = subtitleTakeWindow(windowSamples, dropSamples);
     let sumSq = 0;
@@ -2161,7 +2387,8 @@ function handleSubtitlePcm(chunk, rateOverride, fromSegments) {
     const rms = Math.sqrt(sumSq / win.length);
     if (rms < SUB_RMS_MIN) continue; // silence/music bed: don't burn inference
     const audio = subtitleDownsample(win, rate);
-    if (subBusy) subPendingAudio = audio; // latest only
+    if (server) srvEnqueue(audio); // continuous, nothing dropped
+    else if (subBusy) subPendingAudio = audio; // latest only
     else dispatchSubtitleAudio(audio);
   }
 }
@@ -2487,6 +2714,8 @@ async function toggleSubtitles(mode = 'subtitle') {
     return;
   }
   setSubMode(mode);
+  srvFallback = false; // a fresh start tries the server again
+  srvReset();
   if (!currentChannel || video.paused) {
     setStatus(S('subtitleNoChannel'), true);
     return;
@@ -2530,6 +2759,16 @@ async function toggleSubtitles(mode = 'subtitle') {
       try { await subAudioCtx.resume(); } catch (e) { /* fall through */ }
     }
     if (session !== subSession || subState !== 'loading') return;
+    if (sttServerActive()) {
+      // Server engine: no model download, captions start at once.
+      subState = 'on';
+      subProgressPct = 100;
+      if (subtitleSegmentMode()) startSubtitleSegments();
+      else connectSubtitleCapture();
+      setSubtitleOverlay(null);
+      updateSubtitleBtn();
+      return;
+    }
     if (subWorkerReady && subWorker) {
       subState = 'on';
       if (subtitleSegmentMode()) startSubtitleSegments();

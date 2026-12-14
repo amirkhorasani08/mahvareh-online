@@ -1,0 +1,7 @@
+name = "os-stt"
+main = "worker.js"
+compatibility_date = "2024-11-01"
+workers_dev = true
+
+[ai]
+binding = "AI"
