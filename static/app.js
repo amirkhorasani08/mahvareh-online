@@ -140,6 +140,7 @@ const I18N = {
     recSegmentMode: 'در حال ضبط تکه‌ای (TS)…',
     recSegOffset: 'ضبط تکه‌ای ممکنه چند ثانیه با چیزی که می‌بینی اختلاف داشته باشه',
     subtitleLabel: 'زیرنویس زنده',
+    translateLabel: 'ترجمه زنده',
     subtitleNoChannel: 'اول یه شبکه رو پخش کن، بعد زیرنویس زنده رو بزن.',
     subtitleUnsupported: 'زیرنویس زنده تو این مرورگر پشتیبانی نمی‌شه.',
     subtitleNoAudio: 'صدای این شبکه برای زیرنویس در دسترس نیست — یه شبکه‌ی دیگه رو امتحان کن.',
@@ -217,6 +218,7 @@ const I18N = {
     recSegmentMode: 'Recording segments (TS)…',
     recSegOffset: 'Segment recording may be a few seconds ahead of what you see',
     subtitleLabel: 'Live captions',
+    translateLabel: 'Live translate',
     subtitleNoChannel: 'Play a channel first, then tap Live captions.',
     subtitleUnsupported: 'Live captions are not supported in this browser.',
     subtitleNoAudio: 'This channel’s audio is not available for captions — try another channel.',
@@ -294,6 +296,7 @@ const I18N = {
     recSegmentMode: '正在分段录制 (TS)…',
     recSegOffset: '分段录制可能比您看到的画面快几秒',
     subtitleLabel: '实时字幕',
+    translateLabel: '实时翻译',
     subtitleNoChannel: '请先播放一个频道，再点击实时字幕。',
     subtitleUnsupported: '此浏览器不支持实时字幕。',
     subtitleNoAudio: '此频道的音频无法用于字幕——请试试其他频道。',
@@ -371,6 +374,7 @@ const I18N = {
     recSegmentMode: 'جارٍ تسجيل المقاطع (TS)…',
     recSegOffset: 'قد يكون تسجيل المقاطع متقدماً بضع ثوانٍ عما تشاهده',
     subtitleLabel: 'ترجمة مباشرة',
+    translateLabel: 'ترجمة فورية',
     subtitleNoChannel: 'شغّل قناة أولاً، ثم اضغط «ترجمة مباشرة».',
     subtitleUnsupported: 'الترجمة المباشرة غير مدعومة في هذا المتصفح.',
     subtitleNoAudio: 'صوت هذه القناة غير متاح للترجمة — جرّب قناة أخرى.',
@@ -448,6 +452,7 @@ const I18N = {
     recSegmentMode: 'Запись сегментов (TS)…',
     recSegOffset: 'Запись сегментов может на несколько секунд опережать то, что вы видите',
     subtitleLabel: 'Живые субтитры',
+    translateLabel: 'Живой перевод',
     subtitleNoChannel: 'Сначала запустите канал, затем нажмите «Живые субтитры».',
     subtitleUnsupported: 'Живые субтитры не поддерживаются в этом браузере.',
     subtitleNoAudio: 'Звук этого канала недоступен для субтитров — попробуйте другой канал.',
@@ -541,6 +546,7 @@ const sleepBtn = document.getElementById('sleepBtn');
 const shareBtn = document.getElementById('shareBtn');
 const recBtn = document.getElementById('recBtn');
 const subtitleBtn = document.getElementById('subtitleBtn');
+const translateBtn = document.getElementById('translateBtn');
 const subSettingsBtn = document.getElementById('subSettingsBtn');
 const subSettingsPanel = document.getElementById('subSettings');
 const subLangSelect = document.getElementById('subLangSelect');
@@ -898,6 +904,7 @@ function applyLang(l) {
   if (recBtn) updateRecBtn();
   updateSubtitleBtn();
   renderSubtitleSettings();
+  retranslateForLang();
   if (continueTitleEl) continueTitleEl.textContent = S('continueTitle');
   updateSleepBtn();
   searchEl.placeholder = S('searchPh');
@@ -1534,12 +1541,101 @@ function saveSubtitleSettings() {
   try { localStorage.setItem(SUB_SETTINGS_KEY, JSON.stringify(subSettings)); } catch (e) { /* in-memory */ }
 }
 
+// Live translation (fork addition, 2026-12-14): «ترجمه زنده» reuses
+// the whole subtitle pipeline (same worker, same audio path, same
+// settings) but Whisper only transcribes (source language, from the
+// channel-language setting, auto by default) and each caption is
+// translated into the current UI language over the network: Google
+// gtx first (4s timeout), MyMemory as fallback, the original text if
+// both fail. Only one of the two modes is active at a time; tapping
+// the other button switches mode without restarting the pipeline.
+let subMode = 'subtitle'; // 'subtitle' | 'translate'
+const TR_TARGET = { fa: 'fa', en: 'en', zh: 'zh-CN', ar: 'ar', ru: 'ru' };
+const TR_CACHE_MAX = 60;
+const trCache = new Map();
+let trSeq = 0;
+let trLastSource = '';
+
+function trTarget() { return TR_TARGET[lang] || 'fa'; }
+
+function trFetchJson(url, ms) {
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) { /* gone */ } }, ms) : null;
+  return fetch(url, ctrl ? { signal: ctrl.signal } : {})
+    .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .finally(() => { if (timer) clearTimeout(timer); });
+}
+
+async function translateCaption(text, tl) {
+  const key = tl + '\u0000' + text;
+  if (trCache.has(key)) return trCache.get(key);
+  let out = '';
+  try {
+    const j = await trFetchJson('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl='
+      + encodeURIComponent(tl) + '&dt=t&q=' + encodeURIComponent(text), 4000);
+    if (Array.isArray(j) && Array.isArray(j[0])) out = j[0].map((seg) => (seg && seg[0]) || '').join('').trim();
+  } catch (e) { /* fall back to MyMemory */ }
+  if (!out) {
+    try {
+      const j = await trFetchJson('https://api.mymemory.translated.net/get?langpair=autodetect%7C'
+        + encodeURIComponent(tl) + '&q=' + encodeURIComponent(text.slice(0, 480)), 5000);
+      const t = j && j.responseData && typeof j.responseData.translatedText === 'string' ? j.responseData.translatedText.trim() : '';
+      // MyMemory reports quota/errors inside translatedText.
+      if (t && j.responseStatus == 200 && !/MYMEMORY WARNING|INVALID|QUERY LENGTH/i.test(t)) out = t;
+    } catch (e) { /* show the original */ }
+  }
+  if (!out) return text; // not cached: retry on the next caption
+  if (trCache.size >= TR_CACHE_MAX) trCache.delete(trCache.keys().next().value);
+  trCache.set(key, out);
+  return out;
+}
+
+function showCaption(text) {
+  setSubtitleOverlay(text);
+  if (subCaptionTimer) clearTimeout(subCaptionTimer);
+  subCaptionTimer = setTimeout(() => {
+    if (subState === 'on') setSubtitleOverlay(null);
+  }, 12000);
+}
+
+// Newest caption only: an older translation that lands late is
+// dropped, as is one from a previous session or mode.
+function showTranslatedCaption(text, session) {
+  const seq = ++trSeq;
+  const tl = trTarget();
+  trLastSource = text;
+  translateCaption(text, tl).then((out) => {
+    if (seq !== trSeq || session !== subSession || subState !== 'on' || subMode !== 'translate') return;
+    showCaption(out);
+  });
+}
+
+function setSubMode(mode) {
+  subMode = mode === 'translate' ? 'translate' : 'subtitle';
+  trSeq++;
+  trLastSource = '';
+  applySubtitleSettings();
+}
+
 function applySubtitleSettings() {
   if (subtitleTextEl) subtitleTextEl.style.fontSize = SUB_SIZES[subSettings.size] + 'px';
   if (subtitleOverlay) {
-    const ltr = subSettings.output === 'en' || subSettings.lang === 'en' || subSettings.lang === 'tr';
-    subtitleOverlay.dir = ltr ? 'ltr' : 'rtl';
+    if (subMode === 'translate') {
+      // Captions arrive in the UI language: follow its direction.
+      subtitleOverlay.dir = RTL_LANGS.has(lang) ? 'rtl' : 'ltr';
+      subtitleOverlay.lang = trTarget();
+    } else {
+      const ltr = subSettings.output === 'en' || subSettings.lang === 'en' || subSettings.lang === 'tr';
+      subtitleOverlay.dir = ltr ? 'ltr' : 'rtl';
+      subtitleOverlay.lang = subSettings.output === 'en' ? 'en' : (subSettings.lang === 'auto' ? '' : subSettings.lang);
+    }
   }
+}
+
+// applyLang: translated captions follow the new UI language.
+function retranslateForLang() {
+  applySubtitleSettings();
+  if (subMode === 'translate' && subState === 'on' && trLastSource) showTranslatedCaption(trLastSource, subSession);
 }
 
 function renderSubtitleSettings() {
@@ -1581,18 +1677,20 @@ function renderSubtitleSettings() {
 
 function subtitleSupported() {
   const AC = window.AudioContext || window.webkitAudioContext;
-  return !!(subtitleBtn && typeof Worker !== 'undefined' && AC);
+  return !!((subtitleBtn || translateBtn) && typeof Worker !== 'undefined' && AC);
 }
 
 function updateSubtitleBtn() {
-  if (!subtitleBtn) return;
-  const active = subState === 'loading' || subState === 'on';
-  subtitleBtn.textContent = subState === 'loading'
-    ? 'CC ' + num(subProgressPct) + (RTL_LANGS.has(lang) ? '٪' : '%')
-    : 'CC ' + S('subtitleLabel');
-  subtitleBtn.setAttribute('aria-label', S('subtitleLabel'));
-  subtitleBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
-  subtitleBtn.classList.toggle('on', active);
+  const running = subState === 'loading' || subState === 'on';
+  const pct = num(subProgressPct) + (RTL_LANGS.has(lang) ? '٪' : '%');
+  [[subtitleBtn, 'subtitle', 'CC ', 'subtitleLabel'], [translateBtn, 'translate', '🌐 ', 'translateLabel']].forEach(([btn, mode, icon, key]) => {
+    if (!btn) return;
+    const active = running && subMode === mode;
+    btn.textContent = active && subState === 'loading' ? icon + pct : icon + S(key);
+    btn.setAttribute('aria-label', S(key));
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    btn.classList.toggle('on', active);
+  });
 }
 
 function setSubtitleOverlay(text, pct) {
@@ -1815,8 +1913,8 @@ function dispatchSubtitleAudio(audio) {
   try {
     subWorker.postMessage({
       type: 'transcribe', id, audio,
-      language: subSettings.lang,
-      task: subSettings.output === 'en' ? 'translate' : 'transcribe',
+      language: subMode === 'translate' && subSettings.lang === 'auto' ? null : subSettings.lang,
+      task: subMode === 'translate' ? 'transcribe' : (subSettings.output === 'en' ? 'translate' : 'transcribe'),
     }, [audio.buffer]);
   } catch (e) {
     subBusy = false;
@@ -1828,12 +1926,10 @@ function handleSubtitleResult(msg, session) {
   subBusy = false;
   if (session !== subSession || subState !== 'on') return;
   const text = String(msg.text || '').trim();
-  if (text) {
-    setSubtitleOverlay(text);
-    if (subCaptionTimer) clearTimeout(subCaptionTimer);
-    subCaptionTimer = setTimeout(() => {
-      if (subState === 'on') setSubtitleOverlay(null);
-    }, 12000);
+  if (text && subMode === 'translate') {
+    showTranslatedCaption(text, session);
+  } else if (text) {
+    showCaption(text);
   } else {
     setSubtitleOverlay(null);
   }
@@ -1846,7 +1942,7 @@ function handleSubtitleResult(msg, session) {
 
 function ensureSubtitleWorker(session) {
   if (subWorker) return subWorker;
-  const worker = new Worker('subtitles-worker.js?v=35', { type: 'module' });
+  const worker = new Worker('subtitles-worker.js?v=36', { type: 'module' });
   subWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
@@ -2380,11 +2476,17 @@ function startSubtitleSegments() {
   subtitleSegmentLoop(gen);
 }
 
-async function toggleSubtitles() {
+async function toggleSubtitles(mode = 'subtitle') {
   if (subState === 'loading' || subState === 'on') {
-    stopSubtitles();
+    if (subMode === mode) { stopSubtitles(); return; }
+    // The other mode is running: switch in place (one active at a
+    // time), keeping the model and the audio path.
+    setSubMode(mode);
+    if (subState === 'on') setSubtitleOverlay(null);
+    updateSubtitleBtn();
     return;
   }
+  setSubMode(mode);
   if (!currentChannel || video.paused) {
     setStatus(S('subtitleNoChannel'), true);
     return;
@@ -2443,7 +2545,8 @@ async function toggleSubtitles() {
     if (session === subSession) failSubtitles('subtitleUnsupported', false);
   }
 }
-if (subtitleBtn) subtitleBtn.addEventListener('click', () => { toggleSubtitles(); });
+if (subtitleBtn) subtitleBtn.addEventListener('click', () => { toggleSubtitles('subtitle'); });
+if (translateBtn) translateBtn.addEventListener('click', () => { toggleSubtitles('translate'); });
 if (subSettingsBtn && subSettingsPanel) {
   subSettingsBtn.addEventListener('click', () => {
     subSettingsPanel.hidden = !subSettingsPanel.hidden;
@@ -4168,6 +4271,7 @@ function play(c, keepTried) {
   if (vlcBtn) vlcBtn.hidden = !noCors || proxyMode || isEmbed;
   if (recBtn) recBtn.hidden = !dataAccess || isEmbed;
   if (subtitleBtn) subtitleBtn.hidden = !dataAccess || isEmbed;
+  if (translateBtn) translateBtn.hidden = !dataAccess || isEmbed;
   if (subSettingsBtn) subSettingsBtn.hidden = !dataAccess || isEmbed;
   if ((!dataAccess || isEmbed) && subSettingsPanel) subSettingsPanel.hidden = true;
   if (pipBtn) pipBtn.hidden = !PIP_SUPPORTED || isEmbed;

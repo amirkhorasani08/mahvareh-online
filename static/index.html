@@ -24,10 +24,10 @@
        script in <head> stalls the whole Mini App. -->
   <script src="telegram-web-app.js"></script>
   <script src="hls.min.js"></script>
-  <script src="data.js?v=35"></script>
-  <script src="theme.js?v=35"></script>
-  <link rel="stylesheet" href="styles.css?v=35">
-  <link rel="stylesheet" href="themes.css?v=35">
+  <script src="data.js?v=36"></script>
+  <script src="theme.js?v=36"></script>
+  <link rel="stylesheet" href="styles.css?v=36">
+  <link rel="stylesheet" href="themes.css?v=36">
 </head>
 <body>
   <div class="app">
@@ -83,7 +83,9 @@
              (audio-only, share, record, live subtitles) in row 2.
              The VLC button only appears for no-CORS channels (where
              record/subtitles hide — no data access), so the visible
-             count stays at 8 and the rows stay 4+4. -->
+             count stays at 8 and the rows stay 4+4. With the
+             subtitle gear and «ترجمه زنده» (fork) visible the bar
+             holds 10 pills and the rows go 5+5 (styles.css). -->
         <div class="np-tools">
           <button type="button" class="icon-btn" id="favBtn" aria-label="علاقه‌مندی">☆</button>
           <button type="button" class="quality-btn" id="qualityBtn" hidden></button>
@@ -93,6 +95,7 @@
           <button type="button" class="quality-btn tool-btn" id="shareBtn"></button>
           <button type="button" class="quality-btn tool-btn rec-btn" id="recBtn"></button>
           <button type="button" class="quality-btn tool-btn subtitle-btn" id="subtitleBtn" aria-pressed="false"></button>
+          <button type="button" class="quality-btn tool-btn subtitle-btn translate-btn" id="translateBtn" aria-pressed="false"></button>
           <button type="button" class="quality-btn tool-btn sub-gear-btn" id="subSettingsBtn" aria-expanded="false" aria-label="تنظیمات زیرنویس">⚙</button>
           <button type="button" class="quality-btn tool-btn vlc-btn" id="vlcBtn" hidden></button>
         </div>
@@ -153,10 +156,10 @@
       <button type="button" class="install-modal-close" id="installModalClose"></button>
     </div>
   </div>
-  <script src="mp4-muxer.js?v=35"></script>
-  <script src="rec-mp4.js?v=35"></script>
+  <script src="mp4-muxer.js?v=36"></script>
+  <script src="rec-mp4.js?v=36"></script>
   <script>window.OSTheme && OSTheme.mount('menu');</script>
-  <script src="app.js?v=35"></script>
+  <script src="app.js?v=36"></script>
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('sw.js').catch(function () {});

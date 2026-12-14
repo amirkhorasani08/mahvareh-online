@@ -151,6 +151,12 @@ video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 14px
 .np-tools > .sub-gear-btn { flex: 0 0 40px; min-width: 40px; font-size: 16px; padding: 0; }
 .np-tools:has(> .sub-gear-btn:not([hidden])) > button { flex-basis: 18%; font-size: 12px; padding: 0 2px; }
 .np-tools:has(> .sub-gear-btn:not([hidden])) > .sub-gear-btn { flex-basis: 40px; font-size: 16px; }
+/* Live translate (fork): a 9th labelled pill beside CC. With the
+   gear that is 10 pills -> rows 5+5 at the 18% basis above; the
+   CC and translate labels drop their padding so they truncate
+   last. Hidden together with CC (no-CORS / embed channels). */
+.np-tools > .subtitle-btn { padding: 0 2px; }
+.np-tools > .translate-btn.on, .np-tools > .subtitle-btn.on { font-weight: 800; }
 .sub-settings { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--border, rgba(255,255,255,.14)); border-radius: 14px; display: flex; flex-direction: column; gap: 10px; }
 .sub-settings[hidden] { display: none; }
 .sub-set-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 700; }

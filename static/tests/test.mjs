@@ -530,7 +530,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to os-v35-upstream-merge', swSrc.includes("CACHE = 'os-v35-upstream-merge'"));
+  check('PWA: sw cache bumped to os-v36-live-translate', swSrc.includes("CACHE = 'os-v36-live-translate'"));
   // Asset version tokens must match the SW cache version, so a fresh
   // index.html never loads stale cached app.js/styles.css (dead gear
   // button, 2026-12-14). Bump both together on every release.
@@ -540,6 +540,20 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     !!swVer && ['app.js', 'styles.css', 'data.js'].every((f) => idxHtml34.includes(f + '?v=' + swVer))
     && appSrc.includes('subtitles-worker.js?v=' + swVer));
   const stylesSrc2 = readFileSync(join(STATIC, 'styles.css'), 'utf-8');
+  // Live translate (fork, 2026-12-14): button beside CC, 5-language
+  // label, Google gtx -> MyMemory -> original, hidden like CC.
+  check('translate: button sits right after CC inside np-tools',
+    idxHtml34.indexOf('id="translateBtn"') > idxHtml34.indexOf('id="subtitleBtn"')
+    && idxHtml34.indexOf('id="translateBtn"') < idxHtml34.indexOf('id="subSettingsBtn"'));
+  check('translate: label in all 5 languages', (appSrc.match(/translateLabel:/g) || []).length === 5);
+  check('translate: gtx with timeout, MyMemory fallback, original last',
+    appSrc.includes('translate.googleapis.com/translate_a/single?client=gtx&sl=auto')
+    && appSrc.includes('api.mymemory.translated.net/get?langpair=autodetect')
+    && appSrc.includes('AbortController') && appSrc.includes('if (!out) return text;'));
+  check('translate: hidden with CC for no-CORS / embed',
+    appSrc.includes('translateBtn.hidden = !dataAccess || isEmbed'));
+  check('translate: one mode at a time (switch in place)',
+    appSrc.includes("if (subMode === mode) { stopSubtitles(); return; }"));
   // Skeleton loader (2026-12-12): initial/feed/search loading shows
   // placeholder rows, never the «چیزی پیدا نشد» empty text.
   check('loader: phone skeleton rows + phase-gated empty text',
@@ -599,7 +613,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     && !indexHtml.includes('huggingface'));
   check('subtitles: worker created only from the toggle path',
     appSrc.includes("new Worker('subtitles-worker.js?v=")
-    && appSrc.includes('async function toggleSubtitles()')
+    && appSrc.includes("async function toggleSubtitles(mode = 'subtitle')")
     && !appSrc.includes('@huggingface/transformers'));
   check('subtitles: whisper-base q8, per-request language/task, CDN import in worker',
     workerSrc.includes('onnx-community/whisper-base') && workerSrc.includes("dtype: 'q8'")
@@ -646,8 +660,8 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     && indexHtml.includes('id="subLangSelect"')
     && indexHtml.includes('data-sub-size="large"'));
   check('subtitles: dispatch carries language/task, size applies to overlay',
-    appSrc.includes('language: subSettings.lang')
-    && appSrc.includes("task: subSettings.output === 'en' ? 'translate' : 'transcribe'")
+    appSrc.includes(": subSettings.lang,")
+    && appSrc.includes("(subSettings.output === 'en' ? 'translate' : 'transcribe')")
     && appSrc.includes('subtitleTextEl.style.fontSize'));
   check('subtitles: no listening/loading overlay text over video',
     !appSrc.includes('subtitleListening') && !appSrc.includes('در حال گوش دادن')
