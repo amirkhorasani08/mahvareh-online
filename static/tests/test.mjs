@@ -530,7 +530,15 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v33-subtitle-settings', swSrc.includes("CACHE = 'mahvareh-v33-subtitle-settings'"));
+  check('PWA: sw cache bumped to mahvareh-v34-gear-fix', swSrc.includes("CACHE = 'mahvareh-v34-gear-fix'"));
+  // Asset version tokens must match the SW cache version, so a fresh
+  // index.html never loads stale cached app.js/styles.css (dead gear
+  // button, 2026-12-14). Bump both together on every release.
+  const swVer = (swSrc.match(/CACHE = 'mahvareh-v(\d+)-/) || [])[1];
+  const idxHtml34 = readFileSync(join(STATIC, 'index.html'), 'utf-8');
+  check('PWA: asset ?v= tokens match sw cache version',
+    !!swVer && ['app.js', 'styles.css', 'data.js'].every((f) => idxHtml34.includes(f + '?v=' + swVer))
+    && appSrc.includes('subtitles-worker.js?v=' + swVer));
   const stylesSrc2 = readFileSync(join(STATIC, 'styles.css'), 'utf-8');
   // Skeleton loader (2026-12-12): initial/feed/search loading shows
   // placeholder rows, never the «چیزی پیدا نشد» empty text.
@@ -553,7 +561,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     stylesSrc2.includes('.np-tools > button { flex: 1 1 22%')
     && stylesSrc2.includes('.subtitle-overlay'));
   check('PWA: rec scripts in sw shell precache',
-    swSrc.includes("'./mp4-muxer.js'") && swSrc.includes("'./rec-mp4.js'"));
+    swSrc.includes("'./mp4-muxer.js?v=") && swSrc.includes("'./rec-mp4.js?v="));
 }
 
 // --- 2026-12-12 recording (morteza08 PR #1, merged into code repo;
@@ -562,8 +570,8 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   const indexHtml = readFileSync(join(STATIC, 'index.html'), 'utf-8');
   check('recording: button + scripts in shell',
     indexHtml.includes('id="recBtn"')
-    && indexHtml.includes('<script src="mp4-muxer.js"></script>')
-    && indexHtml.includes('<script src="rec-mp4.js"></script>'));
+    && indexHtml.includes('<script src="mp4-muxer.js?v=')
+    && indexHtml.includes('<script src="rec-mp4.js?v='));
   check('recording: capture paths present (FRAG_LOADED + MediaRecorder fallback)',
     appSrc.includes('FRAG_LOADED') && appSrc.includes('MediaRecorder')
     && appSrc.includes('startRecording') && appSrc.includes('stopRecording'));
@@ -590,7 +598,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     !indexHtml.includes('subtitles-worker') && !indexHtml.includes('transformers')
     && !indexHtml.includes('huggingface'));
   check('subtitles: worker created only from the toggle path',
-    appSrc.includes("new Worker('subtitles-worker.js', { type: 'module' })")
+    appSrc.includes("new Worker('subtitles-worker.js?v=")
     && appSrc.includes('async function toggleSubtitles()')
     && !appSrc.includes('@huggingface/transformers'));
   check('subtitles: whisper-base q8, per-request language/task, CDN import in worker',

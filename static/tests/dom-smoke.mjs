@@ -569,7 +569,7 @@ await ev('toggleSubtitles()');
 const subWorker = FakeSubtitleWorker.instances[0];
 const subCtx = FakeAudioContext.instances[0];
 check('subtitles: tap creates module worker + load message',
-  !!subWorker && subWorker.url === 'subtitles-worker.js' && subWorker.opts.type === 'module'
+  !!subWorker && subWorker.url.startsWith('subtitles-worker.js?v=') && subWorker.opts.type === 'module'
   && subWorker.messages.some((m) => m.type === 'load') && ev('subState') === 'loading');
 check('subtitles: Apple segment mode — video untouched, no tap/hls force',
   ev('subtitleSegmentMode()') === true && ev('subForceHls') === false
@@ -622,6 +622,18 @@ ev('play(__iranIntl)');
 check('subtitles: Iran International shows record + CC + gear buttons',
   getEl('recBtn').hidden === false && getEl('subtitleBtn').hidden === false
   && getEl('subSettingsBtn').hidden === false && getEl('vlcBtn').hidden === true);
+// Gear tap toggles the settings panel; selects update settings.
+getEl('subSettings').hidden = true;
+(getEl('subSettingsBtn')._listeners.click || []).forEach((fn) => fn());
+check('subtitles: gear tap opens settings panel', getEl('subSettings').hidden === false);
+getEl('subLangSelect').value = 'en';
+(getEl('subLangSelect')._listeners.change || []).forEach((fn) => fn());
+check('subtitles: language select applies + persists',
+  ev('subSettings.lang') === 'en'
+  && JSON.parse(store.get('msat_sub_settings_v1')).lang === 'en');
+ev("subSettings.lang = 'auto'; saveSubtitleSettings(); renderSubtitleSettings();");
+(getEl('subSettingsBtn')._listeners.click || []).forEach((fn) => fn());
+check('subtitles: gear tap again closes settings panel', getEl('subSettings').hidden === true);
 // Known no-CORS channel: immediate honest message, no fetch.
 sandbox.__nocorsCh = { id: 'fas|https://cp12.adabmedia.com/hls/live1/stream.m3u8', feed: 'fas', name: 'جم سریس (سرور ایران)', url: 'https://cp12.adabmedia.com/hls/live1/stream.m3u8', logo: '', group: '', tvgId: null };
 ev('currentChannel = __nocorsCh; currentStreamUrl = __nocorsCh.url');
