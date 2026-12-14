@@ -4,15 +4,25 @@
 //   cleartext off (streams are https).
 // - Launcher icons (all densities + adaptive) and 320x180 TV banner,
 //   generated from ../static/icon-512.png with sharp.
-// - Splash: Capacitor's default white splash (blue X) replaced with
-//   the red logo on the app background #0d0d0f at every density, dark
-//   window backgrounds, and an Android 12+ splash theme — no white
-//   flash anywhere in the launch sequence.
+// - No splash at all (Reza, 2026-12-13: «کلا اسپلش اسکرین اولیه
+//   رو نمی خوام»): Capacitor's default white splash (blue X) and
+//   the later dark+red-logo splash are both gone — splash
+//   drawables are plain #0d0d0f, the launch theme has no splash
+//   drawable, and the Android 12+ system splash gets a
+//   transparent icon. The app opens straight to the dark UI.
 // - MainActivity: native TV detection (UiMode television / Leanback
 //   feature) loads the TV UI directly; the JS boot router in
 //   sync-www.mjs is only a fallback for odd firmware. It also routes
 //   the Android Back button into the page (one step back at a time:
-//   player -> grid, search -> feed) and only exits at the root.
+//   player -> grid, search -> feed) and only exits at the root, and
+//   installs a WebChromeClient subclass that really shows HTML5
+//   fullscreen custom views (Capacitor's default instantly cancels
+//   them, so ⛶ did nothing on Reza's TV, 2026-12-13).
+// - Release signing + version: app/build.gradle gets versionCode 1 /
+//   versionName "1.0.0" and a release signingConfig read from env
+//   (KEYSTORE_PATH, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD).
+//   No env = unsigned release build, so local patching still works;
+//   CI release job supplies the secrets. Keystore never in repo.
 // Idempotent: safe to run after every `cap sync` / fresh `cap add android`.
 // CI runs this because android/ is regenerated there, not committed.
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
@@ -79,17 +89,58 @@ const bgPath = join(main, 'res', 'values', 'ic_launcher_background.xml');
 writeFileSync(bgPath,
   '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#C8102E</color>\n</resources>\n');
 
-// TV banner 320x180: logo centered on app dark background.
+// TV banner: FULL-BLEED 16:9 (Reza, 2026-12-13: «لوگوی
+// اپلیکیشن هم بساز و جوری که کادر رو پر کنه و کناره هاش رو
+// expand کن» — the old banner was the square logo centered on
+// dark, leaving dark bars on both sides of the launcher tile).
+// The canvas is the logo's own vertical red gradient extended
+// edge to edge (stops sampled from icon-512.png: 242,64,60 at
+// the top to 165,16,54 at the bottom), and the square artwork
+// is composited full-height in the center with its left/right
+// edges alpha-faded into that gradient, so there is no square
+// seam, no dark bar, and the baked white rounded corners of
+// the icon fade out instead of showing as white triangles.
 const drawable = join(main, 'res', 'drawable');
 mkdirSync(drawable, { recursive: true });
-const bannerArt = await sharp(logo).resize(180, 180).png().toBuffer();
-await sharp({ create: { width: 320, height: 180, channels: 4, background: { r: 13, g: 13, b: 15, alpha: 1 } } })
-  .composite([{ input: bannerArt, gravity: 'center' }]).png()
-  .toFile(join(drawable, 'tv_banner.png'));
+async function makeBanner(w, h, outPath) {
+  const bgSvg = `<svg width="${w}" height="${h}" xmlns="http://www.w3.org/2000/svg">` +
+    '<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">' +
+    '<stop offset="0" stop-color="#f2403c"/>' +
+    '<stop offset="0.25" stop-color="#e1343a"/>' +
+    '<stop offset="0.5" stop-color="#cd2838"/>' +
+    '<stop offset="0.75" stop-color="#b91c39"/>' +
+    '<stop offset="1" stop-color="#a51036"/>' +
+    `</linearGradient></defs><rect width="${w}" height="${h}" fill="url(#g)"/></svg>`;
+  // Horizontal alpha mask: transparent at both edges, opaque in
+  // the middle 70% — the artwork melts into the gradient.
+  const maskSvg = `<svg width="${h}" height="${h}" xmlns="http://www.w3.org/2000/svg">` +
+    '<defs><linearGradient id="m" x1="0" y1="0" x2="1" y2="0">' +
+    '<stop offset="0" stop-color="#000"/>' +
+    '<stop offset="0.15" stop-color="#fff"/>' +
+    '<stop offset="0.85" stop-color="#fff"/>' +
+    '<stop offset="1" stop-color="#000"/>' +
+    `</linearGradient></defs><rect width="${h}" height="${h}" fill="url(#m)"/></svg>`;
+  const art = await sharp(logo).resize(h, h).ensureAlpha()
+    .composite([{ input: Buffer.from(maskSvg), blend: 'dest-in' }])
+    .png().toBuffer();
+  await sharp(Buffer.from(bgSvg))
+    .composite([{ input: art, gravity: 'center' }]).png()
+    .toFile(outPath);
+}
+// 320x180 is the xhdpi banner size; ship density variants so
+// the big launcher tile is not an upscaled blur, plus the
+// plain drawable/ fallback.
+await makeBanner(320, 180, join(drawable, 'tv_banner.png'));
+for (const [d, w, h] of [['xhdpi', 320, 180], ['xxhdpi', 480, 270], ['xxxhdpi', 640, 360]]) {
+  const dir = join(main, 'res', `drawable-${d}`);
+  mkdirSync(dir, { recursive: true });
+  await makeBanner(w, h, join(dir, 'tv_banner.png'));
+}
 
-// --- Splash: dark canvas + red logo, every density/orientation ---
-// Overwrite Capacitor's default white splash.png wherever it exists,
-// keeping each file's original dimensions.
+// --- No splash: plain dark drawables, no logo ---
+// Overwrite Capacitor's default white splash.png wherever it
+// exists with a plain #0d0d0f canvas (original dimensions kept),
+// so nothing — no blue X, no red logo — flashes at launch.
 const DARK = { r: 13, g: 13, b: 15, alpha: 1 }; // #0d0d0f, app bg
 let splashCount = 0;
 for (const entry of readdirSync(join(main, 'res'))) {
@@ -97,15 +148,21 @@ for (const entry of readdirSync(join(main, 'res'))) {
   const splashPath = join(main, 'res', entry, 'splash.png');
   if (!existsSync(splashPath)) continue;
   const meta = await sharp(splashPath).metadata();
-  const art = Math.round(Math.min(meta.width, meta.height) * 0.38);
-  const artBuf = await sharp(logo).resize(art, art).png().toBuffer();
   const buf = await sharp({ create: { width: meta.width, height: meta.height, channels: 4, background: DARK } })
-    .composite([{ input: artBuf, gravity: 'center' }]).png().toBuffer();
+    .png().toBuffer();
   writeFileSync(splashPath, buf);
   splashCount++;
 }
+// Transparent icon for the Android 12+ system splash, so the
+// launcher logo does not show there either.
+writeFileSync(join(drawable, 'splash_icon_transparent.xml'),
+  '<?xml version="1.0" encoding="utf-8"?>\n' +
+  '<shape xmlns:android="http://schemas.android.com/apk/res/android"\n' +
+  '    android:shape="rectangle">\n' +
+  '    <solid android:color="@android:color/transparent" />\n' +
+  '</shape>\n');
 
-// Dark window backgrounds so no white shows before the splash/UI.
+// Dark window backgrounds so no white shows before the UI.
 // (AppTheme.NoActionBar ships android:background @null = white.)
 const stylesPath = join(main, 'res', 'values', 'styles.xml');
 if (existsSync(stylesPath)) {
@@ -120,22 +177,22 @@ if (existsSync(stylesPath)) {
     '    </style>');
   st = st.replace(/<style name="AppTheme\.NoActionBarLaunch"[\s\S]*?<\/style>/,
     '<style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">\n' +
-    '        <item name="android:background">@drawable/splash</item>\n' +
+    '        <item name="android:background">#0d0d0f</item>\n' +
     '        <item name="android:windowBackground">#0d0d0f</item>\n' +
     '    </style>');
   writeFileSync(stylesPath, st);
 }
-// Android 12+ system splash: dark bg + launcher icon, no white, and
-// it hands off to the launch theme above (same dark background).
+// Android 12+ system splash: dark bg + transparent icon (no logo),
+// handing off to the launch theme above (same plain dark).
 const v31Dir = join(main, 'res', 'values-v31');
 mkdirSync(v31Dir, { recursive: true });
 writeFileSync(join(v31Dir, 'styles.xml'),
   '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n\n' +
   '    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">\n' +
-  '        <item name="android:background">@drawable/splash</item>\n' +
+  '        <item name="android:background">#0d0d0f</item>\n' +
   '        <item name="android:windowBackground">#0d0d0f</item>\n' +
   '        <item name="android:windowSplashScreenBackground">#0d0d0f</item>\n' +
-  '        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>\n' +
+  '        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon_transparent</item>\n' +
   '        <item name="android:windowSplashScreenIconBackgroundColor">#0d0d0f</item>\n' +
   '    </style>\n\n</resources>\n');
 
@@ -151,18 +208,30 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.os.Bundle;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebView;
+import android.widget.FrameLayout;
 
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.BridgeWebChromeClient;
 
 // Generated by android-app/scripts/patch-android.mjs — do not edit
 // the copy under android/ (regenerated in CI).
 public class MainActivity extends BridgeActivity {
 
+    // HTML5 fullscreen custom view (element requestFullscreen).
+    private View customView;
+    private WebChromeClient.CustomViewCallback customViewCallback;
+    private int originalSystemUiVisibility;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        installFullscreenChromeClient();
         if (isTelevision()) {
             // Load the TV UI (D-pad zones) directly. The initial
             // phone-UI load is superseded before first paint; the
@@ -175,12 +244,75 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    // Capacitor's BridgeWebChromeClient.onShowCustomView() calls
+    // callback.onCustomViewHidden() immediately, so HTML5
+    // requestFullscreen is cancelled before it starts and the ⛶
+    // button appears dead (Reza's Android TV, 2026-12-13).
+    // Subclass it (dialogs, permissions, file chooser keep
+    // working) and show the custom view for real: full-screen
+    // child of the decor view, WebView hidden, immersive sticky.
+    private void installFullscreenChromeClient() {
+        if (getBridge() == null || getBridge().getWebView() == null) return;
+        final WebView webView = getBridge().getWebView();
+        webView.setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
+            @Override
+            public void onShowCustomView(View view, CustomViewCallback callback) {
+                if (customView != null) {
+                    callback.onCustomViewHidden();
+                    return;
+                }
+                customView = view;
+                customViewCallback = callback;
+                FrameLayout decor = (FrameLayout) getWindow().getDecorView();
+                originalSystemUiVisibility = decor.getSystemUiVisibility();
+                decor.addView(customView, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT));
+                webView.setVisibility(View.GONE);
+                getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+                decor.setSystemUiVisibility(
+                        View.SYSTEM_UI_FLAG_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+            }
+
+            @Override
+            public void onHideCustomView() {
+                hideCustomView();
+            }
+        });
+    }
+
+    private void hideCustomView() {
+        if (customView == null) return;
+        FrameLayout decor = (FrameLayout) getWindow().getDecorView();
+        decor.removeView(customView);
+        customView = null;
+        if (getBridge() != null && getBridge().getWebView() != null) {
+            getBridge().getWebView().setVisibility(View.VISIBLE);
+        }
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        decor.setSystemUiVisibility(originalSystemUiVisibility);
+        if (customViewCallback != null) {
+            customViewCallback.onCustomViewHidden();
+            customViewCallback = null;
+        }
+    }
+
     // Back = one step back inside the app, not straight out of it.
-    // Ask the page (window.__mahvarehHandleBack in phone/TV UI):
+    // A native fullscreen custom view exits first; otherwise ask
+    // the page (window.__mahvarehHandleBack in phone/TV UI):
     // true = it took a step back (player -> grid, search -> feed,
     // fullscreen/modal closed); false / no handler = root, exit.
     @Override
     public void onBackPressed() {
+        if (customView != null) {
+            hideCustomView();
+            return;
+        }
         WebView webView = getBridge() != null ? getBridge().getWebView() : null;
         if (webView == null) {
             super.onBackPressed();
@@ -209,4 +341,36 @@ public class MainActivity extends BridgeActivity {
 }
 `);
 
-console.log(`android/ patched: leanback + banner + icons + dark splash (${splashCount} drawables) + TV MainActivity (phone & TV, one APK)`);
+// --- Release version + signing (env-driven, optional) ---
+const gradlePath = join(android, 'app', 'build.gradle');
+if (existsSync(gradlePath)) {
+  let g = readFileSync(gradlePath, 'utf8');
+  g = g.replace(/versionCode\s+\d+/, 'versionCode 1');
+  g = g.replace(/versionName\s+"[^"]*"/, 'versionName "1.0.0"');
+  if (!g.includes('mahvareh-release-signing')) {
+    // signingConfig line inside the existing buildTypes.release
+    // first (before signingConfigs adds another `release {`).
+    g = g.replace(/(buildTypes\s*\{\s*release\s*\{)/,
+      '$1\n            // mahvareh-release-signing\n' +
+      '            if (System.getenv("KEYSTORE_PATH")) {\n' +
+      '                signingConfig signingConfigs.release\n' +
+      '            }');
+    g = g.replace(/(\n    buildTypes \{)/,
+      '\n    // mahvareh-release-signing: credentials come from CI secrets\n' +
+      '    // via env; absent env = unsigned release (local-safe).\n' +
+      '    signingConfigs {\n' +
+      '        release {\n' +
+      '            if (System.getenv("KEYSTORE_PATH")) {\n' +
+      '                storeFile file(System.getenv("KEYSTORE_PATH"))\n' +
+      '                storeType "PKCS12"\n' +
+      '                storePassword System.getenv("KEYSTORE_PASSWORD")\n' +
+      '                keyAlias System.getenv("KEY_ALIAS")\n' +
+      '                keyPassword System.getenv("KEY_PASSWORD")\n' +
+      '            }\n' +
+      '        }\n' +
+      '    }$1');
+  }
+  writeFileSync(gradlePath, g);
+}
+
+console.log(`android/ patched: leanback + banner + icons + no splash (${splashCount} plain-dark drawables) + TV MainActivity + release v1.0.0 signing (phone & TV, one APK)`);

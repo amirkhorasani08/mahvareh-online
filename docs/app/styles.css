@@ -11,12 +11,47 @@
 /* Vazirmatn fallback, bundled locally (OFL, fonts/OFL.txt): if the
    Worker fonts fail to load (offline APK, filtered host), Persian
    text falls back to Vazirmatn instead of a system font. */
+/* Static weights FIRST: old TV WebViews (pre-variable-font
+   Chromium) reject format('woff2-variations') and the 100-900
+   weight-range syntax, so a variable-only face never loads there
+   (Reza's Panoramic TV, 2026-12-13: generic system font). Static
+   woff2 (Chrome 36+) with a ttf fallback loads everywhere. */
 @font-face {
   font-family: 'Vazirmatn';
-  src: url('fonts/vazirmatn-vf.woff2') format('woff2-variations');
-  font-weight: 100 900;
+  src: url('fonts/vazirmatn-regular.woff2') format('woff2'),
+       url('fonts/vazirmatn-regular.ttf') format('truetype');
+  font-weight: 400;
   font-display: swap;
 }
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('fonts/vazirmatn-bold.woff2') format('woff2'),
+       url('fonts/vazirmatn-bold.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+}
+/* Header weights: brand-title uses 800 — map 800/900 to the Bold
+   file with single-weight faces (no range syntax for old WebViews). */
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('fonts/vazirmatn-bold.woff2') format('woff2'),
+       url('fonts/vazirmatn-bold.ttf') format('truetype');
+  font-weight: 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('fonts/vazirmatn-bold.woff2') format('woff2'),
+       url('fonts/vazirmatn-bold.ttf') format('truetype');
+  font-weight: 900;
+  font-display: swap;
+}
+/* No variable Vazirmatn face: an @supports-gated variable face
+   can pass the @supports test on old TV WebViews yet fail to
+   load (woff2-variations unsupported), shadowing the static
+   faces above at every weight — header title AND subtitle
+   fell back to a system font (Reza's TV, 2026-12-13). Static
+   faces only; they load on every Chromium. */
 @font-face {
   font-family: 'SiteHeadings';
   src: url('https://mahvareh-online.reza-shakeri.workers.dev/fonts/headings-vf.woff2') format('woff2-variations');
@@ -111,6 +146,18 @@ video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 14px
 .subtitle-progress { width: min(240px, 70%); height: 5px; border-radius: 999px; background: rgba(255,255,255,.25); overflow: hidden; }
 .subtitle-progress i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 999px; transition: width .3s ease; }
 .subtitle-btn { font-size: 12px; }
+/* Subtitle settings gear + panel (2026-12-14). Gear is a narrow
+   pill beside CC; when visible the tool rows go 5+4. */
+.np-tools > .sub-gear-btn { flex: 0 0 40px; min-width: 40px; font-size: 16px; padding: 0; }
+.np-tools:has(> .sub-gear-btn:not([hidden])) > button { flex-basis: 18%; font-size: 12px; padding: 0 2px; }
+.np-tools:has(> .sub-gear-btn:not([hidden])) > .sub-gear-btn { flex-basis: 40px; font-size: 16px; }
+.sub-settings { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--border, rgba(255,255,255,.14)); border-radius: 14px; display: flex; flex-direction: column; gap: 10px; }
+.sub-settings[hidden] { display: none; }
+.sub-set-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 700; }
+.sub-set-row select { min-width: 150px; height: 36px; border-radius: 10px; padding: 0 8px; font: inherit; font-size: 14px; background: var(--surface, rgba(255,255,255,.08)); color: inherit; border: 1px solid var(--border, rgba(255,255,255,.14)); }
+.sub-size-btns { display: inline-flex; gap: 6px; }
+.sub-size-btns button { height: 36px; padding: 0 12px; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 700; background: var(--surface, rgba(255,255,255,.08)); color: inherit; border: 1px solid var(--border, rgba(255,255,255,.14)); cursor: pointer; }
+.sub-size-btns button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
 .icon-btn { background: var(--surface2); color: var(--accent); border: 1px solid var(--border); border-radius: 999px; font-size: 20px; cursor: pointer; }
 .icon-btn.fav { color: var(--accent); }
 /* Quality selector pill. It only appears for multi-bitrate streams

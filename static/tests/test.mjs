@@ -87,7 +87,7 @@ const darknamaArRows = D.parseM3u(darknamaArM3u);
 check('darknama-ar.m3u parses to 15 channels', darknamaArRows.length === 15, String(darknamaArRows.length));
 check('tr feed has darknama-tr source', D.FEEDS.tr.sources.some((s) => s.key === 'darknama-tr' && s.url === 'https://mahvareh-online.github.io/app/darknama-tr.m3u'));
 check('sa feed has darknama-ar source', D.FEEDS.sa.sources.some((s) => s.key === 'darknama-ar' && s.url === 'https://mahvareh-online.github.io/app/darknama-ar.m3u'));
-check('NO_CORS_HOSTS: 35 entries', D.NO_CORS_HOSTS.length === 35, String(D.NO_CORS_HOSTS.length));
+check('NO_CORS_HOSTS: 24 entries', D.NO_CORS_HOSTS.length === 24, String(D.NO_CORS_HOSTS.length));
 check('isNoCorsUrl: aburayhan telewebion (CORS restricted)', D.isNoCorsUrl('https://live-aburayhan1108.telewebion.ir/ek/karoon/live/576p/index.m3u8') === true);
 check('isNoCorsUrl: aburayhan1113 telewebion (alternate rows)', D.isNoCorsUrl('https://live-aburayhan1113.telewebion.ir/ek/esfahan/live/576p/index.m3u8') === true);
 check('isNoCorsUrl: voaphls.wns.live not flagged (CORS *)', D.isNoCorsUrl('https://voaphls.wns.live/hls/stream.m3u8') === false);
@@ -95,7 +95,8 @@ check('isNoCorsUrl: ncdn telewebion not flagged (parent not listed)', D.isNoCors
 check('isNoCorsUrl: cp12 adabmedia (no CORS)', D.isNoCorsUrl('https://cp12.adabmedia.com/hls/funplus/stream.m3u8') === true);
 check('isNoCorsUrl: cp11 adabmedia (has CORS) not flagged', D.isNoCorsUrl('https://cp11.adabmedia.com/hls2/sport.m3u8') === false);
 check('isNoCorsUrl: piraxy tamashaland (alt, no CORS)', D.isNoCorsUrl('https://piraxy.tamashaland.com/cors?url=https://x.wns.live/hls/stream.m3u8') === true);
-check('isNoCorsUrl: live.playstop.me (alt, no CORS)', D.isNoCorsUrl('https://live.playstop.me/LS-63503-4/index.m3u8') === true);
+check('isNoCorsUrl: live.playstop.me (alt, CORS since 2026-12-14 probe)', D.isNoCorsUrl('https://live.playstop.me/LS-63503-4/index.m3u8') === false);
+check('isNoCorsUrl: Iran International main (cloudfront, CORS * master+variant+segment 2026-12-14)', D.isNoCorsUrl('https://d234zyvf3b6a4t.cloudfront.net/out/v1/abe3211a88b84dafa7a48b8fb2678895/index.m3u8') === false);
 check('isNoCorsUrl: daioncdn.net subdomain', D.isNoCorsUrl('https://trt.daioncdn.net/hls/x.m3u8') === true);
 
 // --- filter unit checks ---
@@ -139,7 +140,7 @@ if (!hasSamples) {
   check('fas: no onetv.app rows', !fas.some((r) => r.url.includes('onetv.app')));
   check('fas: no duplicate urls', fas.length === new Set(fas.map((r) => r.url)).size);
   check('fas: all https', fas.every((r) => r.tier === 'https'));
-  check('fas: 20 abntv rows (no-CORS subset; visibility is capability-based)', fas.filter((r) => D.isNoCorsUrl(r.url)).length === 20,
+  check('fas: 19 no-CORS rows (subset; Iran Intl cloudfront gained CORS 2026-12-14)', fas.filter((r) => D.isNoCorsUrl(r.url)).length === 19,
     String(fas.filter((r) => D.isNoCorsUrl(r.url)).length));
 
   const us = D.buildFeedRows('us', { us: usText });
@@ -529,7 +530,15 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v20-tv-round2', swSrc.includes("CACHE = 'mahvareh-v20-tv-round2'"));
+  check('PWA: sw cache bumped to os-v35-upstream-merge', swSrc.includes("CACHE = 'os-v35-upstream-merge'"));
+  // Asset version tokens must match the SW cache version, so a fresh
+  // index.html never loads stale cached app.js/styles.css (dead gear
+  // button, 2026-12-14). Bump both together on every release.
+  const swVer = (swSrc.match(/CACHE = '(?:mahvareh|os)-v(\d+)-/) || [])[1];
+  const idxHtml34 = readFileSync(join(STATIC, 'index.html'), 'utf-8');
+  check('PWA: asset ?v= tokens match sw cache version',
+    !!swVer && ['app.js', 'styles.css', 'data.js'].every((f) => idxHtml34.includes(f + '?v=' + swVer))
+    && appSrc.includes('subtitles-worker.js?v=' + swVer));
   const stylesSrc2 = readFileSync(join(STATIC, 'styles.css'), 'utf-8');
   // Skeleton loader (2026-12-12): initial/feed/search loading shows
   // placeholder rows, never the «چیزی پیدا نشد» empty text.
@@ -552,7 +561,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     stylesSrc2.includes('.np-tools > button { flex: 1 1 22%')
     && stylesSrc2.includes('.subtitle-overlay'));
   check('PWA: rec scripts in sw shell precache',
-    swSrc.includes("'./mp4-muxer.js'") && swSrc.includes("'./rec-mp4.js'"));
+    swSrc.includes("'./mp4-muxer.js?v=") && swSrc.includes("'./rec-mp4.js?v="));
 }
 
 // --- 2026-12-12 recording (morteza08 PR #1, merged into code repo;
@@ -561,8 +570,8 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   const indexHtml = readFileSync(join(STATIC, 'index.html'), 'utf-8');
   check('recording: button + scripts in shell',
     indexHtml.includes('id="recBtn"')
-    && indexHtml.includes('<script src="mp4-muxer.js"></script>')
-    && indexHtml.includes('<script src="rec-mp4.js"></script>'));
+    && indexHtml.includes('<script src="mp4-muxer.js?v=')
+    && indexHtml.includes('<script src="rec-mp4.js?v='));
   check('recording: capture paths present (FRAG_LOADED + MediaRecorder fallback)',
     appSrc.includes('FRAG_LOADED') && appSrc.includes('MediaRecorder')
     && appSrc.includes('startRecording') && appSrc.includes('stopRecording'));
@@ -572,7 +581,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   check('recording: mp4 remuxer files present in static/',
     existsSync(join(STATIC, 'mp4-muxer.js')) && existsSync(join(STATIC, 'rec-mp4.js')));
   check('recording: native HLS kept for Apple, hls.js first elsewhere',
-    appSrc.includes('preferNativeHls()') && appSrc.includes('nativeOk && (!hlsJsOk || preferNativeHls())'));
+    appSrc.includes('preferNativeHls()') && appSrc.includes('nativeOk && (!hlsJsOk || (preferNativeHls() && !subForceHls))'));
 }
 
 
@@ -589,19 +598,23 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     !indexHtml.includes('subtitles-worker') && !indexHtml.includes('transformers')
     && !indexHtml.includes('huggingface'));
   check('subtitles: worker created only from the toggle path',
-    appSrc.includes("new Worker('subtitles-worker.js', { type: 'module' })")
+    appSrc.includes("new Worker('subtitles-worker.js?v=")
     && appSrc.includes('async function toggleSubtitles()')
     && !appSrc.includes('@huggingface/transformers'));
-  check('subtitles: whisper-base q8, Persian forced, CDN import in worker',
+  check('subtitles: whisper-base q8, per-request language/task, CDN import in worker',
     workerSrc.includes('onnx-community/whisper-base') && workerSrc.includes("dtype: 'q8'")
-    && workerSrc.includes("language: 'fa'")
+    && !workerSrc.includes("language: 'fa'")
+    && workerSrc.includes("job.language !== 'auto'")
+    && workerSrc.includes("job.task === 'translate'")
     && workerSrc.includes('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1'));
   check('subtitles: model/worker NOT in sw precache',
     !swSrc.includes("'./subtitles-worker.js'") && !swSrc.includes('jsdelivr')
     && !swSrc.includes('huggingface.co'));
   check('subtitles: strings in all 5 languages',
-    ['subtitleLabel', 'subtitleLoading', 'subtitleListening', 'subtitleNoAudio',
-     'subtitleLoadFail', 'subtitleUnsupported'].every(
+    ['subtitleLabel', 'subtitleNoAudio', 'subtitleIosUnsupported',
+     'subtitleLoadFail', 'subtitleUnsupported', 'subtitleSettings', 'subLangLabel',
+     'subLangAuto', 'subOutputLabel', 'subOutputSame', 'subOutputEn',
+     'subSizeLabel', 'subSizeSmall', 'subSizeMedium', 'subSizeLarge'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   check('subtitles: audible path kept, only capture tap disconnects',
     appSrc.includes('subSourceNode.connect(subAudioCtx.destination)')
@@ -610,17 +623,43 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   check('subtitles: 8s windows, 16kHz downsample, silence verdict',
     appSrc.includes('SUB_WINDOW_S = 8') && appSrc.includes('SUB_TARGET_RATE = 16000')
     && appSrc.includes('subtitleDownsample') && appSrc.includes('SUB_SILENCE_S = 4'));
-  // iOS native-HLS tap fix: CORS-mode reload only for CORS-known
-  // channels on the native path; restored on toggle off / failure.
-  check('subtitles: crossOrigin anonymous only via applySubtitleCrossOrigin',
-    appSrc.includes("video.crossOrigin = 'anonymous'")
-    && appSrc.includes('function applySubtitleCrossOrigin()')
-    && appSrc.includes('!subtitleCorsKnown() || !subtitleNativePath()')
-    && appSrc.includes('return !hls && !!(currentStreamUrl || video.src)'));
-  check('subtitles: crossOrigin restored on stop/fail, no-CORS never sets it',
-    appSrc.includes('restoreSubtitleCrossOrigin(restoreReload)')
-    && appSrc.includes('video.crossOrigin = null')
-    && appSrc.includes("failSubtitles('subtitleNoAudio', false, false)"));
+  // Apple segment-fetch audio (2026-12-14 round 2): WebKit tap
+  // is exact-zero for native HLS AND hls.js/MMS on Reza's
+  // iPhone, so Apple fetches HLS segments directly, demuxes
+  // AAC, decodeAudioData; video element never touched.
+  check('subtitles: Apple segment path (parsers/demux/decode, no tap)',
+    appSrc.includes('function subtitleSegmentMode()')
+    && appSrc.includes('function parseSubtitleMaster(')
+    && appSrc.includes('function parseSubtitleMedia(')
+    && appSrc.includes('function subtitleDemuxTsAudio(')
+    && appSrc.includes('function subtitleWrapAacMp4(')
+    && appSrc.includes('decodeAudioData')
+    && !appSrc.includes("video.crossOrigin = 'anonymous'"));
+  // Settings (2026-12-14): language auto default, translate-to-
+  // English output, size; persisted; no listening overlay.
+  check('subtitles: settings persisted, auto default, gear+panel in HTML',
+    appSrc.includes("SUB_SETTINGS_KEY = 'msat_sub_settings_v1'")
+    && appSrc.includes("let subSettings = { lang: 'auto', output: 'same', size: 'medium' }")
+    && appSrc.includes('localStorage.setItem(SUB_SETTINGS_KEY')
+    && indexHtml.includes('id="subSettingsBtn"')
+    && indexHtml.includes('id="subSettings"')
+    && indexHtml.includes('id="subLangSelect"')
+    && indexHtml.includes('data-sub-size="large"'));
+  check('subtitles: dispatch carries language/task, size applies to overlay',
+    appSrc.includes('language: subSettings.lang')
+    && appSrc.includes("task: subSettings.output === 'en' ? 'translate' : 'transcribe'")
+    && appSrc.includes('subtitleTextEl.style.fontSize'));
+  check('subtitles: no listening/loading overlay text over video',
+    !appSrc.includes('subtitleListening') && !appSrc.includes('در حال گوش دادن')
+    && !appSrc.includes('subtitleLoadingText'));
+  check('subtitles: gear visibility follows CC (Iran Intl CORS shows both)',
+    appSrc.includes('subSettingsBtn.hidden = !dataAccess || isEmbed')
+    && appSrc.includes('subtitleBtn.hidden = !dataAccess || isEmbed')
+    && appSrc.includes('recBtn.hidden = !dataAccess || isEmbed'));
+  check('subtitles: segment loop stops on toggle/fail, error not duplicated',
+    appSrc.includes('stopSubtitleSegments()')
+    && appSrc.includes("failSubtitles('subtitleNoAudio', false, false)")
+    && !appSrc.includes('setStatus(S(messageKey), true)'));
 }
 
 // --- 2026-12-12 quality badges (name-parsed + probed fas map) ---
@@ -675,7 +714,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     && tvSrc.includes('NATIVE_ATTEMPT_TIMEOUT_MS = 8000')
     && tvSrc.includes('clearNativeAttempt()'));
   check('cors: no-CORS skips hls.js + quality fetch (phone)',
-    appSrc.includes('const useNativeAttempt = noCors && nativeOk && !preferNativeHls();')
+    appSrc.includes('const useNativeAttempt = noCors && nativeOk && !preferNativeHls() && !subForceHls;')
     && appSrc.includes('if (isHls && dataAccess) fetchQualityLevels(streamUrl, seq);')
     && appSrc.includes('const dataAccess = !noCors || proxyMode;'));
   // Sticky playback error (Reza's iPhone, 2026-12-12): per-load
@@ -742,8 +781,8 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   check('proxy: worker is mahvareh-proxy, separate from stats worker',
     proxyToml.includes('name = "mahvareh-proxy"')
     && !proxySrc.includes('analytics') && !proxySrc.includes('/event'));
-  check('proxy: allowlist mirrors NO_CORS_HOSTS (35 entries)',
-    D.NO_CORS_HOSTS.length === 35
+  check('proxy: allowlist mirrors NO_CORS_HOSTS (24 entries)',
+    D.NO_CORS_HOSTS.length === 24
     && D.NO_CORS_HOSTS.every((h) => proxySrc.includes("'" + h + "'")));
   check('proxy: signed rewritten URLs + https/private rejection',
     proxySrc.includes('HMAC') && proxySrc.includes('isPrivateHost')

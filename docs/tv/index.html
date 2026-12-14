@@ -32,14 +32,21 @@
         <span class="brand-title" id="brandTitle">ماهواره آنلاین</span>
         <span class="brand-sub" id="brandSub">پخش زنده‌ی شبکه‌های ماهواره‌ای، بدون دیش</span>
       </div>
-      <select id="langSelect" class="lang-select" aria-label="Language">
-        <option value="fa">🇮🇷 فارسی</option>
-        <option value="en">🇬🇧 English</option>
-        <option value="zh">🇨🇳 中文</option>
-        <option value="ar">🇸🇦 العربية</option>
-        <option value="ru">🇷🇺 Русский</option>
-      </select>
+      <!-- Custom language menu, NOT a native select element: the Android
+           TV WebView never opens the native dropdown for a D-pad
+           Enter press, so the button appeared dead (Reza's TV,
+           2026-12-13). Options are built by app.js. -->
+      <div class="lang-wrap">
+        <button type="button" id="langBtn" class="lang-select" aria-label="Language"
+          aria-haspopup="menu" aria-expanded="false">
+          <span id="langBtnLabel">🇮🇷 فارسی</span><span class="lang-chevron" aria-hidden="true">▾</span>
+        </button>
+      </div>
     </header>
+
+    <div class="lang-menu-backdrop" id="langMenu" hidden>
+      <div class="lang-menu" id="langMenuList" role="menu" aria-label="Language"></div>
+    </div>
 
     <nav class="chips" id="chips" aria-label="feeds"></nav>
 
@@ -72,13 +79,13 @@
         <span class="audio-name" id="audioName"></span>
       </div>
       <button type="button" class="player-exit" id="exitBtn" aria-label="خروج">✕</button>
+      <button type="button" class="player-fullscreen" id="fullscreenBtn" aria-label="تمام‌صفحه">⛶</button>
       <div class="player-bar">
         <span class="np-name" id="npName"></span>
         <span class="np-group" id="npGroup"></span>
         <span class="player-status" id="playerStatus"></span>
         <span class="np-epg" id="npEpg" hidden></span>
         <button type="button" class="player-btn" id="playBtn" aria-label="پخش/توقف">⏸</button>
-        <button type="button" class="player-btn" id="fsBtn"></button>
         <button type="button" class="player-btn" id="altBtn" hidden></button>
         <button type="button" class="player-btn" id="favBtn" aria-label="علاقه‌مندی">☆</button>
         <button type="button" class="player-btn" id="qualityBtn" hidden></button>

@@ -45,8 +45,10 @@ for (const f of ['data.js', 'hls.min.js', 'hidden.json', 'quality.json', 'icon-1
 // Bundled Vazirmatn fallback font (TV styles.css references
 // ../fonts/... in the source tree; docs/tv gets its own copy).
 mkdirSync(join(pagesTv, 'fonts'), { recursive: true });
-copyFileSync(join(root, 'static', 'fonts', 'vazirmatn-vf.woff2'), join(pagesTv, 'fonts', 'vazirmatn-vf.woff2'));
-copyFileSync(join(root, 'static', 'fonts', 'OFL.txt'), join(pagesTv, 'fonts', 'OFL.txt'));
+for (const f of ['vazirmatn-vf.woff2', 'vazirmatn-regular.woff2', 'vazirmatn-bold.woff2',
+                 'vazirmatn-regular.ttf', 'vazirmatn-bold.ttf', 'OFL.txt']) {
+  copyFileSync(join(root, 'static', 'fonts', f), join(pagesTv, 'fonts', f));
+}
 for (const f of ['index.html', 'manifest.webmanifest', 'app.js', 'styles.css']) {
   const p = join(pagesTv, f);
   const text = readFileSync(p, 'utf-8')

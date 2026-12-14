@@ -52,6 +52,17 @@ function makeEl(tag = 'div') {
     pause() {},
     play() { return Promise.resolve(); },
     scrollIntoView() {},
+    querySelectorAll(sel) {
+      if (sel === '[data-sub-size]') {
+        if (!this._sizeBtns) {
+          this._sizeBtns = ['small', 'medium', 'large'].map((v) => {
+            const b = makeEl('button'); b.dataset.subSize = v; return b;
+          });
+        }
+        return this._sizeBtns;
+      }
+      return [];
+    },
     // Native-HLS capable (Android Chrome / recent desktop Chrome /
     // iOS): no-CORS rows are VISIBLE and attempted natively, so the
     // fas count is the full 470. Sections below flip this per case.
@@ -408,12 +419,10 @@ check('quality badge: probed map merged (setQualityMap)', (() => {
 })());
 
 
-// --- 2026-12-12 live subtitles prototype (behavior) ---
-// Fake Worker + Web Audio graph: proves lazy load (nothing exists
-// before the tap), progress %, ready -> capture, 8 s window ->
-// 16 kHz transcribe message, caption render, toggle-off keeping
-// the audible source->destination path, re-enable reusing the
-// same source, and the exact-silence (no-CORS) verdict.
+// --- Live subtitles (behavior) ---
+// Apple: segment-fetch audio (tap proven silent on Reza's
+// iPhone twice). Android/desktop: Web Audio tap. Fake Worker +
+// fake fetch (master/media/TS segment) + fake decodeAudioData.
 class FakeAudioNode {
   constructor(name) { this.name = name; this.connections = []; this.disconnects = []; }
   connect(n) { this.connections.push(n); return n; }
@@ -431,6 +440,7 @@ class FakeAudioContext {
     this.audioWorklet = { addModule: async () => {} };
     this.source = null;
     this.sourceCount = 0;
+    this.decoded = [];
     FakeAudioContext.instances.push(this);
   }
   createMediaElementSource() {
@@ -441,6 +451,12 @@ class FakeAudioContext {
   createGain() { const n = new FakeAudioNode('gain'); n.gain = { value: 1 }; return n; }
   createScriptProcessor() { return new FakeAudioNode('script'); }
   async resume() { this.state = 'running'; }
+  async decodeAudioData(buf) {
+    this.decoded.push(new Uint8Array(buf));
+    const data = new Float32Array(4 * 48000);
+    for (let i = 0; i < data.length; i++) data[i] = 0.2 * Math.sin(i / 20);
+    return { numberOfChannels: 1, length: data.length, sampleRate: 48000, getChannelData: () => data };
+  }
 }
 class FakeAudioWorkletNode extends FakeAudioNode {
   static instances = [];
@@ -468,10 +484,65 @@ check('subtitles: lazy — no worker/audio graph before tap',
   && ev('subState') === 'off');
 check('subtitles: button label rendered', getEl('subtitleBtn').textContent.includes('زیرنویس زنده'),
   getEl('subtitleBtn').textContent);
+
+// TS fixture: PAT + PMT (AAC 0x0f pid 0x101) + one audio PES
+// carrying two ADTS frames.
+function tsPacket(pid, pusi, payload) {
+  const pkt = new Uint8Array(188).fill(0xff);
+  pkt[0] = 0x47;
+  pkt[1] = (pusi ? 0x40 : 0) | ((pid >> 8) & 0x1f);
+  pkt[2] = pid & 0xff;
+  pkt[3] = 0x10;
+  pkt.set(payload.subarray(0, 184), 4);
+  return pkt;
+}
+function makeTsSegment() {
+  const pat = tsPacket(0, true, new Uint8Array([0, 0, 0xb0, 0x0d, 0, 1, 0xc1, 0, 0, 0, 1, 0xe1, 0x00, 0, 0, 0, 0]));
+  // PMT pid 0x100: one stream, type 0x0f, pid 0x101
+  const pmt = tsPacket(0x100, true, new Uint8Array([
+    0, 0x02, 0xb0, 0x12, 0, 1, 0xc1, 0, 0, 0xe1, 0x01, 0xf0, 0x00,
+    0x0f, 0xe1, 0x01, 0xf0, 0x00, 0, 0, 0, 0,
+  ]));
+  const adtsFrame = (fill) => {
+    const f = new Uint8Array(20).fill(fill);
+    f[0] = 0xff; f[1] = 0xf1; f[2] = 0x50; // LC, 48kHz idx 4? (0x50>>2)&f=4
+    f[3] = 0x80; // ch=2 -> (1<<6)
+    f[4] = 0; f[5] = (20 << 5) & 0xff; f[3] |= (20 >> 11) & 3; f[4] = (20 >> 3) & 0xff;
+    f[6] = 0xfc;
+    return f;
+  };
+  const pesHeader = new Uint8Array([0, 0, 1, 0xc0, 0, 0, 0x80, 0x80, 5, 0x21, 0, 1, 0, 1]);
+  const pes = new Uint8Array(pesHeader.length + 40);
+  pes.set(pesHeader, 0);
+  pes.set(adtsFrame(0x11), pesHeader.length);
+  pes.set(adtsFrame(0x22), pesHeader.length + 20);
+  const audio = tsPacket(0x101, true, pes);
+  const out = new Uint8Array(188 * 3);
+  out.set(pat, 0); out.set(pmt, 188); out.set(audio, 376);
+  return out;
+}
+sandbox.__tsSeg = makeTsSegment();
+check('subtitles: TS demux extracts ADTS audio',
+  (() => {
+    const d = ev('subtitleDemuxTsAudio(__tsSeg)');
+    return !!d && d.audioType === 0x0f && d.bytes.length >= 40
+      && d.bytes[0] === 0xff && d.bytes[20] === 0xff;
+  })());
+check('subtitles: master parser picks lowest variant',
+  ev(`parseSubtitleMaster('#EXTM3U\\n#EXT-X-STREAM-INF:BANDWIDTH=2000000\\nhi.m3u8\\n#EXT-X-STREAM-INF:BANDWIDTH=400000\\nlo.m3u8\\n', 'https://example.com/live.m3u8')`)
+    === 'https://example.com/lo.m3u8');
+check('subtitles: media parser seq/target/map',
+  (() => {
+    const m = ev(`parseSubtitleMedia('#EXTM3U\\n#EXT-X-TARGETDURATION:6\\n#EXT-X-MEDIA-SEQUENCE:100\\n#EXTINF:6,\\na.ts\\n#EXTINF:6,\\nb.ts\\n', 'https://example.com/lo.m3u8')`);
+    return m.target === 6 && m.segments.length === 2
+      && m.segments[0].seq === 100 && m.segments[1].url === 'https://example.com/b.ts';
+  })());
+
 sandbox.__subch = { id: 'fas|https://example.com/live.m3u8', feed: 'fas', name: 'شبکه تست', url: 'https://example.com/live.m3u8', logo: '', group: '', tvgId: null };
 ev('currentChannel = __subch');
-// Simulate the iOS native-HLS path: no hls.js instance, the
-// element itself holds the (CORS-known) stream, no crossOrigin.
+sandbox.navigator.userAgent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+FakeHls.instances = [];
+videoEl.canPlayType = (t) => (String(t).includes('mpegurl') ? 'maybe' : '');
 ev('hls = null; currentStreamUrl = __subch.url');
 videoEl.src = sandbox.__subch.url;
 videoEl.crossOrigin = null;
@@ -479,39 +550,61 @@ videoEl.paused = false;
 videoEl.ended = false;
 videoEl.readyState = 4;
 videoEl.currentTime = 0;
+const __subRealFetch = sandbox.fetch;
+const __fetched = [];
+sandbox.fetch = async (url) => {
+  __fetched.push(String(url));
+  if (String(url).endsWith('/live.m3u8')) {
+    return { ok: true, text: async () => '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=2000000\nhi.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=400000\nlo.m3u8\n' };
+  }
+  if (String(url).endsWith('/lo.m3u8')) {
+    return { ok: true, text: async () => '#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:10\n#EXTINF:4,\ns10.ts\n#EXTINF:4,\ns11.ts\n#EXTINF:4,\ns12.ts\n' };
+  }
+  if (String(url).endsWith('.ts')) {
+    return { ok: true, arrayBuffer: async () => sandbox.__tsSeg.buffer.slice(0) };
+  }
+  return __subRealFetch(url);
+};
 await ev('toggleSubtitles()');
 const subWorker = FakeSubtitleWorker.instances[0];
 const subCtx = FakeAudioContext.instances[0];
 check('subtitles: tap creates module worker + load message',
-  !!subWorker && subWorker.url === 'subtitles-worker.js' && subWorker.opts.type === 'module'
+  !!subWorker && subWorker.url.startsWith('subtitles-worker.js?v=') && subWorker.opts.type === 'module'
   && subWorker.messages.some((m) => m.type === 'load') && ev('subState') === 'loading');
-check('subtitles: audible path connected, capture not yet',
-  !!subCtx && subCtx.source.connections.includes(subCtx.destination)
-  && subCtx.source.connections.length === 1 && ev('subCaptureConnected') === false);
-check('subtitles: CORS-known native path reloads in CORS mode',
-  videoEl.crossOrigin === 'anonymous' && ev('subCrossOrigin') === true
-  && videoEl.src === sandbox.__subch.url,
-  'crossOrigin=' + videoEl.crossOrigin + ' src=' + videoEl.src);
+check('subtitles: Apple segment mode — video untouched, no tap/hls force',
+  ev('subtitleSegmentMode()') === true && ev('subForceHls') === false
+  && FakeHls.instances.length === 0 && videoEl.src === sandbox.__subch.url
+  && !!subCtx && subCtx.sourceCount === 0 && ev('subCaptureConnected') === false);
 subWorker.onmessage({ data: { type: 'progress', file: 'onnx/encoder_model_quantized.onnx', loaded: 50, total: 100 } });
-check('subtitles: download progress shown (overlay + bar + button)',
-  ev('subProgressPct') === 50 && getEl('subtitleText').textContent.includes('۵۰')
-  && getEl('subtitleProgressBar').style.width === '50%'
+check('subtitles: download progress on button only, nothing over video',
+  ev('subProgressPct') === 50 && getEl('subtitleOverlay').hidden === true
+  && getEl('subtitleText').textContent === ''
   && getEl('subtitleBtn').textContent.includes('۵۰'),
   getEl('subtitleText').textContent + ' / ' + getEl('subtitleBtn').textContent);
 subWorker.onmessage({ data: { type: 'ready' } });
-const captureNode = FakeAudioWorkletNode.instances[0];
-check('subtitles: ready connects capture tap, listening overlay',
-  ev('subState') === 'on' && ev('subCaptureConnected') === true
-  && subCtx.source.connections.includes(captureNode)
-  && getEl('subtitleText').textContent.includes('گوش دادن'));
-const pcm = new Float32Array(8 * 48000);
-for (let i = 0; i < pcm.length; i++) pcm[i] = 0.2 * Math.sin(i / 20);
-sandbox.__pcm = pcm;
-videoEl.currentTime = 8;
-ev('handleSubtitlePcm(__pcm)');
+for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
+check('subtitles: ready starts segment fetch (lowest variant, live edge)',
+  ev('subState') === 'on' && __fetched.some((u) => u.endsWith('/lo.m3u8'))
+  && __fetched.some((u) => u.endsWith('/s11.ts'))
+  && __fetched.some((u) => u.endsWith('/s12.ts'))
+  && !__fetched.some((u) => u.endsWith('/s10.ts'))
+  && getEl('subtitleOverlay').hidden === true
+  && !getEl('subtitleText').textContent.includes('گوش دادن'),
+  __fetched.join(','));
 const transcribeMsg = subWorker.messages.find((m) => m.type === 'transcribe');
-check('subtitles: 8s window downsampled to 16kHz for the worker',
-  !!transcribeMsg && transcribeMsg.audio.length === 128000 && ev('subBusy') === true);
+check('subtitles: segment PCM window downsampled to 16kHz for worker',
+  !!transcribeMsg && transcribeMsg.audio.length === 128000 && ev('subBusy') === true
+  && transcribeMsg.language === 'auto' && transcribeMsg.task === 'transcribe'
+  && subCtx.decoded.length === 2 && subCtx.decoded[0][0] === 0xff);
+// Settings (2026-12-14): persist + apply; Iran Intl CORS channel
+// shows record/CC/gear.
+ev("subSettings.lang = 'en'; subSettings.output = 'en'; subSettings.size = 'large'; saveSubtitleSettings(); renderSubtitleSettings();");
+check('subtitles: settings persisted to localStorage + size applied',
+  JSON.parse(store.get('msat_sub_settings_v1')).lang === 'en'
+  && JSON.parse(store.get('msat_sub_settings_v1')).output === 'en'
+  && getEl('subtitleText').style.fontSize === '22px'
+  && getEl('subtitleOverlay').dir === 'ltr');
+ev("subSettings.lang = 'auto'; subSettings.output = 'same'; subSettings.size = 'medium'; saveSubtitleSettings(); renderSubtitleSettings();");
 check('subtitles: downsample unit (48k -> 16k)',
   ev('subtitleDownsample(new Float32Array(48000).fill(0.1), 48000).length') === 16000);
 subWorker.onmessage({ data: { type: 'result', id: transcribeMsg.id, text: 'این یک زیرنویس آزمایشی است', ms: 10 } });
@@ -520,65 +613,64 @@ check('subtitles: caption rendered in overlay',
   && getEl('subtitleText').textContent === 'این یک زیرنویس آزمایشی است'
   && ev('subBusy') === false);
 await ev('toggleSubtitles()');
-check('subtitles: toggle off disconnects capture, keeps audible path + worker',
-  ev('subState') === 'off' && ev('subCaptureConnected') === false
-  && subCtx.source.connections.length === 1
-  && subCtx.source.connections[0] === subCtx.destination
+check('subtitles: toggle off stops segments, video untouched',
+  ev('subState') === 'off' && ev('subSegTimer') === null
+  && videoEl.src === sandbox.__subch.url
   && subWorker.terminated === false && getEl('subtitleOverlay').hidden === true);
-check('subtitles: toggle off restores crossOrigin=null',
-  videoEl.crossOrigin === null && ev('subCrossOrigin') === false
-  && videoEl.src === sandbox.__subch.url);
-await ev('toggleSubtitles()');
-check('subtitles: re-enable reuses same source/context, capture reconnected',
-  ev('subState') === 'on' && FakeAudioContext.instances.length === 1
-  && subCtx.sourceCount === 1 && ev('subCaptureConnected') === true
-  && subCtx.source.connections.includes(captureNode));
-check('subtitles: re-enable reapplies crossOrigin anonymous',
-  videoEl.crossOrigin === 'anonymous' && ev('subCrossOrigin') === true);
-// Exact silence while playing = no-CORS tap: honest message, no hang.
-sandbox.__silence = new Float32Array(4 * 48000);
-videoEl.currentTime = 20;
-ev('handleSubtitlePcm(__silence)');
-check('subtitles: silent tap verdict (no-CORS message, capture stopped)',
-  ev('subState') === 'error' && ev('subCaptureConnected') === false
-  && getEl('subtitleText').textContent.includes('در دسترس نیست')
-  && subCtx.source.connections.length === 1
-  && subCtx.source.connections[0] === subCtx.destination,
-  getEl('subtitleText').textContent);
-check('subtitles: silence verdict restores crossOrigin=null',
-  videoEl.crossOrigin === null && ev('subCrossOrigin') === false);
-await ev('toggleSubtitles()');
-check('subtitles: retry after silence error restarts capture',
-  ev('subState') === 'on' && ev('subCaptureConnected') === true
-  && videoEl.crossOrigin === 'anonymous');
-await ev('toggleSubtitles()');
-check('subtitles: final toggle off', ev('subState') === 'off'
-  && videoEl.crossOrigin === null && ev('subCrossOrigin') === false);
-// Known no-CORS channel: immediate honest message, crossOrigin
-// never set (it would break native playback), no capture.
+sandbox.__iranIntl = { id: 'fas|https://d234zyvf3b6a4t.cloudfront.net/out/v1/abe3211a88b84dafa7a48b8fb2678895/index.m3u8', feed: 'fas', name: 'ایران اینترنشنال', url: 'https://d234zyvf3b6a4t.cloudfront.net/out/v1/abe3211a88b84dafa7a48b8fb2678895/index.m3u8', logo: '', group: 'اخبار', tvgId: null };
+ev('play(__iranIntl)');
+check('subtitles: Iran International shows record + CC + gear buttons',
+  getEl('recBtn').hidden === false && getEl('subtitleBtn').hidden === false
+  && getEl('subSettingsBtn').hidden === false && getEl('vlcBtn').hidden === true);
+// Gear tap toggles the settings panel; selects update settings.
+getEl('subSettings').hidden = true;
+(getEl('subSettingsBtn')._listeners.click || []).forEach((fn) => fn());
+check('subtitles: gear tap opens settings panel', getEl('subSettings').hidden === false);
+getEl('subLangSelect').value = 'en';
+(getEl('subLangSelect')._listeners.change || []).forEach((fn) => fn());
+check('subtitles: language select applies + persists',
+  ev('subSettings.lang') === 'en'
+  && JSON.parse(store.get('msat_sub_settings_v1')).lang === 'en');
+ev("subSettings.lang = 'auto'; saveSubtitleSettings(); renderSubtitleSettings();");
+(getEl('subSettingsBtn')._listeners.click || []).forEach((fn) => fn());
+check('subtitles: gear tap again closes settings panel', getEl('subSettings').hidden === true);
+// Known no-CORS channel: immediate honest message, no fetch.
 sandbox.__nocorsCh = { id: 'fas|https://cp12.adabmedia.com/hls/live1/stream.m3u8', feed: 'fas', name: 'جم سریس (سرور ایران)', url: 'https://cp12.adabmedia.com/hls/live1/stream.m3u8', logo: '', group: '', tvgId: null };
 ev('currentChannel = __nocorsCh; currentStreamUrl = __nocorsCh.url');
 videoEl.src = sandbox.__nocorsCh.url;
-videoEl.crossOrigin = null;
 videoEl.paused = false;
 await ev('toggleSubtitles()');
-check('subtitles: no-CORS channel fails immediately, crossOrigin untouched',
-  ev('subState') === 'error' && ev('subCaptureConnected') === false
-  && videoEl.crossOrigin === null && ev('subCrossOrigin') === false
+check('subtitles: no-CORS channel fails immediately, playback untouched',
+  ev('subState') === 'error' && videoEl.src === sandbox.__nocorsCh.url
   && getEl('subtitleText').textContent.includes('در دسترس نیست'));
-// hls.js path (Android/desktop): crossOrigin must not be touched.
+sandbox.fetch = __subRealFetch;
+// Android/desktop tap path: hls.js playing, capture tap, silence verdict.
+sandbox.navigator.userAgent = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36';
 ev('currentChannel = __subch; currentStreamUrl = __subch.url; hls = {};');
 videoEl.src = sandbox.__subch.url;
-videoEl.crossOrigin = null;
 videoEl.paused = false;
 await ev('toggleSubtitles()');
-check('subtitles: hls.js path leaves crossOrigin alone',
-  ev('subState') === 'on' && videoEl.crossOrigin === null
-  && ev('subCrossOrigin') === false);
+const tapCtx = FakeAudioContext.instances[FakeAudioContext.instances.length - 1];
+check('subtitles: Android tap path connects capture, audible path kept',
+  ev('subState') === 'on' && ev('subtitleSegmentMode()') === false
+  && ev('subCaptureConnected') === true
+  && tapCtx.source.connections.includes(tapCtx.destination));
+sandbox.__silence = new Float32Array(4 * 48000);
+videoEl.currentTime = 20;
+ev('handleSubtitlePcm(__silence)');
+check('subtitles: silent tap verdict (honest message, capture stopped)',
+  ev('subState') === 'error' && ev('subCaptureConnected') === false
+  && getEl('subtitleText').textContent.includes('در دسترس نیست')
+  && tapCtx.source.connections.length === 1
+  && tapCtx.source.connections[0] === tapCtx.destination
+  && !String(statusEl.textContent).includes('در دسترس نیست'));
+await ev('toggleSubtitles()');
+check('subtitles: retry after silence restarts tap', ev('subState') === 'on'
+  && ev('subCaptureConnected') === true);
 await ev('toggleSubtitles()');
 ev('hls = null');
-check('subtitles: hls.js path toggle off clean', ev('subState') === 'off'
-  && videoEl.crossOrigin === null);
+check('subtitles: final toggle off clean', ev('subState') === 'off');
+sandbox.navigator.userAgent = 'Mozilla/5.0 (X11; Linux x86_64)';
 
 // --- 2026-12-12 CORS fallback chain (behavior) ---
 // No-CORS channels are visible where native HLS is capable (this

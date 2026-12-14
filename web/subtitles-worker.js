@@ -4,8 +4,11 @@
 // pipeline() below and cached by the browser (transformers.js
 // browser cache), never by the app service worker.
 //
-// Prototype choices (2026-12-12): whisper-base, q8, WASM device,
-// Persian forced. The q8 files are ~79 MB in total (encoder
+// Prototype choices (2026-12-12): whisper-base, q8, WASM device.
+// Language/task come per request from the subtitle settings
+// (2026-12-14): language 'auto' omits the option so Whisper
+// detects it; task 'translate' outputs English (Whisper cannot
+// translate into Persian). The q8 files are ~79 MB in total (encoder
 // 23.2 MB + merged decoder 53.7 MB + tokenizer/config ~2.5 MB).
 import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1';
 
@@ -61,11 +64,12 @@ async function transcribe(job) {
   busy = true;
   const started = Date.now();
   try {
-    const out = await transcriber(job.audio, {
-      language: 'fa',
-      task: 'transcribe',
+    const opts = {
+      task: job.task === 'translate' ? 'translate' : 'transcribe',
       return_timestamps: false,
-    });
+    };
+    if (job.language && job.language !== 'auto') opts.language = job.language;
+    const out = await transcriber(job.audio, opts);
     const text = out && typeof out.text === 'string' ? out.text.trim() : '';
     post({ type: 'result', id: job.id, text, ms: Date.now() - started });
   } catch (e) {
@@ -90,7 +94,7 @@ self.onmessage = (event) => {
   if (msg.type === 'load') {
     loadModel();
   } else if (msg.type === 'transcribe') {
-    const job = { id: msg.id, audio: msg.audio };
+    const job = { id: msg.id, audio: msg.audio, language: msg.language, task: msg.task };
     if (busy) pending = job; // replace, never queue stale windows
     else transcribe(job);
   }

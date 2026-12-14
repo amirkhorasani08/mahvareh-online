@@ -633,29 +633,25 @@ const NO_CORS_HOSTS = [
   // parent domain) wherever a sibling host on the same domain DOES
   // have CORS — notably cp12.adabmedia.com (cp11 has CORS *).
   // Added 2026-12-08 (FaTv alternate servers, probed same day):
-  // piraxy.tamashaland.com (CORS-proxy URLs), live.playstop.me,
-  // dev-live.livetvstream.co.uk, 1681299670.rsc.cdn77.org
-  // (Iran International alternates). Same full-host rule.
-  '1681299670.rsc.cdn77.org',
-  'dev-live.livetvstream.co.uk',
-  'live.playstop.me',
+  // piraxy.tamashaland.com (CORS-proxy URLs). Same full-host rule.
+  // Removed 2026-12-14 (re-probed master+variant+segment, all send
+  // CORS now — Reza: record/subtitle buttons missing on Iran
+  // International): d234zyvf3b6a4t.cloudfront.net (Iran Intl main),
+  // its alternates 1681299670.rsc.cdn77.org /
+  // dev-live.livetvstream.co.uk / live.playstop.me, plus
+  // stream01.gaplication.com, live-hls-web-aja.getaj.net,
+  // stream.skynewsarabia.com, turnerlive.warnermediacdn.com,
+  // rkhubpaomb/rnttwmjcin.turknet.ercdn.net,
+  // stream-us-east-1.getpublica.com.
   'piraxy.tamashaland.com',
   'alpha.tv.online.tm',
   'amagi.tv',
   'c5c391eb5d6c43019e76edc4ea5c726b.mediatailor.us-east-1.amazonaws.com',
   'cp12.adabmedia.com',
-  'd234zyvf3b6a4t.cloudfront.net',
   'daioncdn.net',
   'duhnet.tv',
   'fa.imamhusseintv.com',
-  'live-hls-web-aja.getaj.net',
-  'rkhubpaomb.turknet.ercdn.net',
-  'rnttwmjcin.turknet.ercdn.net',
   'service-stitcher.clusters.pluto.tv',
-  'stream-us-east-1.getpublica.com',
-  'stream.skynewsarabia.com',
-  'stream01.gaplication.com',
-  'turnerlive.warnermediacdn.com',
   // Added 2026-12-11 (deep Persian search): Telewebion Aburayhan
   // hosts for کارون / شبکه مکران / شبکه یک پلاس — CORS is restricted
   // to https://telewebion.ir, so iOS-only. Full hostnames only:

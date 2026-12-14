@@ -529,7 +529,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v20-tv-round2', swSrc.includes("CACHE = 'mahvareh-v20-tv-round2'"));
+  check('PWA: sw cache bumped to mahvareh-v32-subtitles-segments', swSrc.includes("CACHE = 'mahvareh-v32-subtitles-segments'"));
   const stylesSrc2 = readFileSync(join(STATIC, 'styles.css'), 'utf-8');
   // Skeleton loader (2026-12-12): initial/feed/search loading shows
   // placeholder rows, never the «چیزی پیدا نشد» empty text.
@@ -572,7 +572,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   check('recording: mp4 remuxer files present in static/',
     existsSync(join(STATIC, 'mp4-muxer.js')) && existsSync(join(STATIC, 'rec-mp4.js')));
   check('recording: native HLS kept for Apple, hls.js first elsewhere',
-    appSrc.includes('preferNativeHls()') && appSrc.includes('nativeOk && (!hlsJsOk || preferNativeHls())'));
+    appSrc.includes('preferNativeHls()') && appSrc.includes('nativeOk && (!hlsJsOk || (preferNativeHls() && !subForceHls))'));
 }
 
 
@@ -600,7 +600,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     !swSrc.includes("'./subtitles-worker.js'") && !swSrc.includes('jsdelivr')
     && !swSrc.includes('huggingface.co'));
   check('subtitles: strings in all 5 languages',
-    ['subtitleLabel', 'subtitleLoading', 'subtitleListening', 'subtitleNoAudio',
+    ['subtitleLabel', 'subtitleLoading', 'subtitleListening', 'subtitleNoAudio', 'subtitleIosUnsupported',
      'subtitleLoadFail', 'subtitleUnsupported'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   check('subtitles: audible path kept, only capture tap disconnects',
@@ -610,17 +610,22 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   check('subtitles: 8s windows, 16kHz downsample, silence verdict',
     appSrc.includes('SUB_WINDOW_S = 8') && appSrc.includes('SUB_TARGET_RATE = 16000')
     && appSrc.includes('subtitleDownsample') && appSrc.includes('SUB_SILENCE_S = 4'));
-  // iOS native-HLS tap fix: CORS-mode reload only for CORS-known
-  // channels on the native path; restored on toggle off / failure.
-  check('subtitles: crossOrigin anonymous only via applySubtitleCrossOrigin',
-    appSrc.includes("video.crossOrigin = 'anonymous'")
-    && appSrc.includes('function applySubtitleCrossOrigin()')
-    && appSrc.includes('!subtitleCorsKnown() || !subtitleNativePath()')
-    && appSrc.includes('return !hls && !!(currentStreamUrl || video.src)'));
-  check('subtitles: crossOrigin restored on stop/fail, no-CORS never sets it',
-    appSrc.includes('restoreSubtitleCrossOrigin(restoreReload)')
-    && appSrc.includes('video.crossOrigin = null')
-    && appSrc.includes("failSubtitles('subtitleNoAudio', false, false)"));
+  // Apple segment-fetch audio (2026-12-14 round 2): WebKit tap
+  // is exact-zero for native HLS AND hls.js/MMS on Reza's
+  // iPhone, so Apple fetches HLS segments directly, demuxes
+  // AAC, decodeAudioData; video element never touched.
+  check('subtitles: Apple segment path (parsers/demux/decode, no tap)',
+    appSrc.includes('function subtitleSegmentMode()')
+    && appSrc.includes('function parseSubtitleMaster(')
+    && appSrc.includes('function parseSubtitleMedia(')
+    && appSrc.includes('function subtitleDemuxTsAudio(')
+    && appSrc.includes('function subtitleWrapAacMp4(')
+    && appSrc.includes('decodeAudioData')
+    && !appSrc.includes("video.crossOrigin = 'anonymous'"));
+  check('subtitles: segment loop stops on toggle/fail, error not duplicated',
+    appSrc.includes('stopSubtitleSegments()')
+    && appSrc.includes("failSubtitles('subtitleNoAudio', false, false)")
+    && !appSrc.includes('setStatus(S(messageKey), true)'));
 }
 
 // --- 2026-12-12 quality badges (name-parsed + probed fas map) ---
@@ -675,7 +680,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     && tvSrc.includes('NATIVE_ATTEMPT_TIMEOUT_MS = 8000')
     && tvSrc.includes('clearNativeAttempt()'));
   check('cors: no-CORS skips hls.js + quality fetch (phone)',
-    appSrc.includes('const useNativeAttempt = noCors && nativeOk && !preferNativeHls();')
+    appSrc.includes('const useNativeAttempt = noCors && nativeOk && !preferNativeHls() && !subForceHls;')
     && appSrc.includes('if (isHls && dataAccess) fetchQualityLevels(streamUrl, seq);')
     && appSrc.includes('const dataAccess = !noCors || proxyMode;'));
   // Sticky playback error (Reza's iPhone, 2026-12-12): per-load

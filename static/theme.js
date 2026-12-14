@@ -96,7 +96,7 @@
   // mode 'menu' (phone) or 'cycle' (TV). Inserts the button before
   // the language select in the top bar.
   function mount(mode) {
-    var sel = document.getElementById('langSelect');
+    var sel = document.getElementById('langSelect') || document.getElementById('langBtn');
     if (!sel || btn) return btn;
     btn = document.createElement('button');
     btn.type = 'button';

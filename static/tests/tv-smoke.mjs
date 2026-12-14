@@ -5,7 +5,7 @@
 // Asserts: init loads the fas feed end-to-end (real fetch + parse),
 // the grid renders, D-pad keys move focus (ArrowRight/Down/Left/Up,
 // Up from the first row reaches the chips, Up again reaches the
-// language select), Enter plays a channel (player overlay opens),
+// language button), Enter plays a channel (player overlay opens),
 // Back/Escape returns to the grid, number keys jump to a feed chip,
 // and «منبع دیگه» switches to the sdm alternate for شبکه 1.
 
@@ -135,6 +135,9 @@ sandbox.window = {
   innerHeight: 1080,
   open() {},
   Hls: undefined,
+  scrollY: 0,
+  __scrollToCalls: [],
+  scrollTo(x, y) { this.__scrollToCalls.push([x, y]); this.scrollY = y; },
 };
 sandbox.window.window = sandbox.window;
 sandbox.self = sandbox.window;
@@ -181,14 +184,14 @@ check('fas feed rendered (first page, 60 tiles)', gridEl.children.length === 60,
 check('skeleton gone after load', !gridEl.children.some((c) => String(c.children[0].className).includes('skel-tile')));
 check('empty text stays hidden with tiles present', emptyEl.hidden === true);
 // The TV sandbox has no native HLS (canPlayType ''), so the no-CORS
-// filter applies — 141 no-CORS rows are hidden (abntv GEM family,
+// filter applies — 132 no-CORS rows are hidden (abntv GEM family,
 // cp12.adabmedia.com, piraxy.tamashaland.com, Iran International
 // alternates, Telewebion Aburayhan alternates added 2026-12-11; the
-// VOA alternate has CORS * so it stays visible): 470 - 141 = 329.
+// VOA alternate has CORS * so it stays visible): 470 - 132 = 338 (2026-12-14: 9 fas rows on hosts that gained CORS).
 // A TV browser WITH native HLS shows all 470 and attempts them
 // natively (watchdog below); Android phones do the same since
 // 2026-12-12.
-check('count text shows 329 (470 minus 141 no-CORS rows)', String(countEl.textContent).includes('۳۲۹'), JSON.stringify(countEl.textContent));
+check('count text shows 338 (470 minus 132 no-CORS rows)', String(countEl.textContent).includes('۳۳۸'), JSON.stringify(countEl.textContent));
 check('status cleared after load', statusEl.textContent === '', JSON.stringify(statusEl.textContent));
 check('chips rendered: fav + 194 feeds', chipsEl.children.length === 195, 'got ' + chipsEl.children.length);
 check('cols is 6 at 1920px wide', ev('cols') === 6, 'got ' + ev('cols'));
@@ -217,19 +220,93 @@ key('ArrowLeft');
 check('LTR ArrowLeft moves focus back to tile 0', ev('focusIndex') === 0);
 ev("applyLang('fa')");
 
-// Up from the first row reaches the chips, then the language select.
+// Up from the first row reaches the chips, then the language button.
 key('ArrowUp');
 check('ArrowUp from first row moves to search', ev('focusZone') === 'search' && ev('focusIndex') === 0);
 key('ArrowUp');
 check('ArrowUp from search moves to chips', ev('focusZone') === 'chips');
 key('ArrowUp');
-check('ArrowUp from chips moves to language select', ev('focusZone') === 'lang');
+check('ArrowUp from chips moves to language button', ev('focusZone') === 'lang');
 key('ArrowDown');
-check('ArrowDown from language select returns to chips', ev('focusZone') === 'chips');
+check('ArrowDown from language button returns to chips', ev('focusZone') === 'chips');
 key('ArrowDown');
 check('ArrowDown from chips moves to search', ev('focusZone') === 'search');
 key('ArrowDown');
 check('ArrowDown from search returns to grid', ev('focusZone') === 'grid' && ev('focusIndex') === 0);
+
+// Language menu (Reza's TV 2026-12-13: the native <select> never
+// opened for D-pad Enter, button looked dead). Enter on the
+// language button opens the custom menu on the current language;
+// up/down walk it, Enter applies + persists, Back closes unchanged,
+// focus returns to the language button every time.
+{
+  const langMenuEl = getEl('langMenu');
+  ev("setFocus('lang', 0)");
+  key('Enter');
+  check('lang menu: Enter opens menu with 5 options', ev('langMenuOpen') === true
+    && langMenuEl.hidden === false && ev('langMenuEls.length') === 5);
+  check('lang menu: focus starts on current language (fa)', ev('focusZone') === 'langMenu'
+    && ev('focusIndex') === 0 && ev('langMenuEls[0].classList.contains("current")')
+    && ev('langMenuEls[0].classList.contains("focused")'));
+  key('ArrowDown');
+  check('lang menu: ArrowDown moves to English', ev('focusIndex') === 1
+    && ev('langMenuEls[1].classList.contains("focused")'));
+  key('Enter');
+  check('lang menu: Enter applies English and closes', ev('lang') === 'en'
+    && ev('langMenuOpen') === false && langMenuEl.hidden === true);
+  check('lang menu: focus returns to language button, label updated',
+    ev('focusZone') === 'lang' && getEl('langBtnLabel').textContent.includes('English')
+    && store.get('msat_lang') === 'en' && sandbox.document.documentElement.dir === 'ltr');
+  key('Enter');
+  check('lang menu: reopening highlights English', ev('focusIndex') === 1
+    && ev('langMenuEls[1].classList.contains("current")'));
+  key('ArrowUp');
+  key('Enter');
+  check('lang menu: back to Persian', ev('lang') === 'fa' && ev('langMenuOpen') === false
+    && getEl('langBtnLabel').textContent.includes('فارسی') && store.get('msat_lang') === 'fa');
+  // Back/Escape closes without changing the language.
+  key('Enter');
+  key('ArrowDown');
+  key('Escape');
+  check('lang menu: Escape closes unchanged, focus on button', ev('lang') === 'fa'
+    && ev('langMenuOpen') === false && ev('focusZone') === 'lang');
+  // Android hardware Back routes through __mahvarehHandleBack.
+  key('Enter');
+  check('lang menu: Android Back closes menu, consumed',
+    sandbox.window.__mahvarehHandleBack() === true && ev('langMenuOpen') === false
+    && ev('focusZone') === 'lang');
+  // Mouse / air-mouse: button click toggles, option click applies.
+  getEl('langBtn')._listeners.click[0]();
+  check('lang menu: button click opens menu', ev('langMenuOpen') === true);
+  ev('langMenuEls[1]._listeners.click[0]()');
+  check('lang menu: option click applies English', ev('lang') === 'en' && ev('langMenuOpen') === false);
+  getEl('langBtn')._listeners.click[0]();
+  ev('langMenuEls[0]._listeners.click[0]()');
+  check('lang menu: option click back to Persian', ev('lang') === 'fa' && ev('focusZone') === 'lang');
+  ev("setFocus('grid', 0)");
+}
+
+// Round 5 scroll-to-top (Reza's TV 2026-12-13: go down in the
+// grid, come back up, header title/subtitle stay cropped at the
+// top edge). Deep focus, then up into the top zones / first row,
+// must pin the page to scrollY 0.
+ev("setFocus('grid', 59)");
+sandbox.window.scrollY = 2400;
+sandbox.window.__scrollToCalls.length = 0;
+ev("setFocus('chips', 0)");
+check('round5: focus into chips pins page to top', sandbox.window.scrollY === 0
+  && sandbox.window.__scrollToCalls.some(([x, y]) => x === 0 && y === 0),
+  'scrollY=' + sandbox.window.scrollY);
+sandbox.window.scrollY = 2400;
+ev("setFocus('grid', 3)"); // first row
+check('round5: first grid row pins page to top', sandbox.window.scrollY === 0,
+  'scrollY=' + sandbox.window.scrollY);
+sandbox.window.scrollY = 2400;
+sandbox.window.__scrollToCalls.length = 0;
+ev("setFocus('grid', 30)"); // deep row: no forced top
+check('round5: deep grid row does not force page top',
+  !sandbox.window.__scrollToCalls.some(([x, y]) => x === 0 && y === 0));
+ev("setFocus('grid', 0)");
 
 // Search: typing in the field searches ALL feeds; clearing it
 // restores the current feed. (The input listener is a no-op in the
@@ -284,6 +361,79 @@ key('ArrowLeft');
 check('RTL ArrowLeft from sleep reaches the exit button', ev('focusedElement()') === exitBtnEl);
 key('Enter');
 check('Enter on the exit button closes the player', ev('playerOpen') === false && overlayEl.hidden === true);
+
+// Fullscreen button: top-right mirror of the exit ✕, first in the
+// RTL player zone (visually rightmost), Enter toggles fullscreen on
+// the player overlay, Back exits fullscreen before closing player.
+const fsBtnEl = getEl('fullscreenBtn');
+check('fullscreen button exists in the player', !!fsBtnEl);
+key('Enter');
+check('player re-opens for the fullscreen test', ev('playerOpen') === true);
+check('RTL player zone starts with fullscreen (top-right)', ev('playerBtns()[0]') === fsBtnEl);
+check('RTL player zone ends with exit (top-left)', ev('playerBtns()[playerBtns().length - 1]') === exitBtnEl);
+sandbox.__fsReq = 0;
+overlayEl.requestFullscreen = () => { sandbox.__fsReq++; return Promise.resolve(); };
+// Fork: the play/pause button leads the bar, one more step.
+key('ArrowRight'); key('ArrowRight'); if (getEl('playBtn')) key('ArrowRight');
+check('RTL ArrowRight twice from Back reaches fullscreen', ev('focusedElement()') === fsBtnEl);
+key('Enter');
+check('Enter on fullscreen requests fullscreen on the overlay', sandbox.__fsReq === 1);
+sandbox.document.fullscreenElement = overlayEl;
+(listeners.fullscreenchange || []).forEach((fn) => fn());
+check('fullscreenchange marks the button active', fsBtnEl._classes.has('is-fullscreen'));
+sandbox.document.exitFullscreen = () => { sandbox.document.fullscreenElement = null; return Promise.resolve(); };
+check('back in fullscreen exits fullscreen, player stays open',
+  sandbox.window.__mahvarehHandleBack() === true && ev('playerOpen') === true && !sandbox.document.fullscreenElement);
+key('Escape');
+check('Escape then closes the player', ev('playerOpen') === false && overlayEl.hidden === true);
+
+// Pseudo-fullscreen fallback (Reza's Android TV, 2026-12-13: ⛶ did
+// nothing — Capacitor's default WebChromeClient cancels element
+// fullscreen instantly). When real fullscreen rejects on both the
+// overlay and the video, pseudo-fullscreen must engage instead:
+// bar + corner buttons auto-hide after 3s, any D-pad key shows
+// them (first press only shows), Back exits pseudo before player.
+key('Enter');
+check('player re-opens for the pseudo-fullscreen test', ev('playerOpen') === true);
+key('ArrowRight'); key('ArrowRight'); if (getEl('playBtn')) key('ArrowRight');
+check('focus on fullscreen for pseudo test', ev('focusedElement()') === fsBtnEl);
+overlayEl.requestFullscreen = () => Promise.reject(new Error('denied'));
+getEl('video').requestFullscreen = () => Promise.reject(new Error('denied'));
+key('Enter');
+await new Promise((r) => setTimeout(r, 100));
+check('rejected real fullscreen falls back to pseudo-fullscreen',
+  ev('pseudoFullscreen') === true && overlayEl._classes.has('pseudo-fullscreen'));
+check('pseudo-fullscreen marks the button active', fsBtnEl._classes.has('is-fullscreen'));
+check('controls visible right after entering pseudo-fullscreen',
+  !overlayEl._classes.has('controls-hidden') && ev('controlsHidden') === false);
+await new Promise((r) => setTimeout(r, 3300));
+check('controls auto-hide after 3s idle in pseudo-fullscreen',
+  overlayEl._classes.has('controls-hidden') && ev('controlsHidden') === true);
+key('ArrowLeft');
+check('first D-pad key only shows controls (focus does not move)',
+  !overlayEl._classes.has('controls-hidden') && ev('focusedElement()') === fsBtnEl);
+check('back exits pseudo-fullscreen, player stays open',
+  sandbox.window.__mahvarehHandleBack() === true && ev('playerOpen') === true
+  && ev('pseudoFullscreen') === false && !overlayEl._classes.has('pseudo-fullscreen'));
+key('Escape');
+check('Escape then closes the player after pseudo', ev('playerOpen') === false);
+
+// Silent no-op fullscreen (request resolves but never enters —
+// some WebViews) must also land in pseudo via the watchdog.
+key('Enter');
+key('ArrowRight'); key('ArrowRight'); if (getEl('playBtn')) key('ArrowRight');
+overlayEl.requestFullscreen = () => Promise.resolve();
+getEl('video').requestFullscreen = () => Promise.resolve();
+delete sandbox.document.fullscreenElement;
+key('Enter');
+await new Promise((r) => setTimeout(r, 2000));
+check('silent no-op fullscreen falls back to pseudo via watchdog',
+  ev('pseudoFullscreen') === true && ev('playerOpen') === true);
+key('Escape');
+check('Escape exits pseudo-fullscreen only, player stays open',
+  ev('pseudoFullscreen') === false && ev('playerOpen') === true);
+key('Escape');
+check('second Escape closes the player', ev('playerOpen') === false && overlayEl.hidden === true);
 
 // TV remote compatibility (Reza's Panasonic, 2026-12-03): some TV
 // browsers do not set e.key — they only set e.keyCode — and some
@@ -498,6 +648,23 @@ check('TV quality badge: rendered in grid tiles', (() => {
   walk(gridEl);
   return found.length > 0;
 })());
+// Reza 2026-12-13: badge small UNDER the category line, never
+// beside the name (it ate width, names broke mid-word).
+check('TV quality badge: under group in tile DOM, not in name row', (() => {
+  let ok = false;
+  const walk = (el) => { if (!el || typeof el !== 'object' || ok) return;
+    if (String(el.className || '').includes('tile-body')) {
+      const kids = (el.children || []).map((k) => String(k.className || ''));
+      const gi = kids.findIndex((k) => k.includes('tile-group'));
+      const bi = kids.findIndex((k) => k.includes('tile-badge-row'));
+      const ni = kids.findIndex((k) => k.includes('tile-name'));
+      if (bi > -1 && gi > -1 && ni > -1 && ni < gi && gi < bi
+        && !kids.some((k) => k.includes('tile-name-row'))) ok = true;
+    }
+    (el.children || []).forEach(walk); };
+  walk(gridEl);
+  return ok;
+})());
 
 // --- 2026-12-12 CORS fallback chain on TV (native watchdog + embed;
 // no VLC on TV). Simulate a native-HLS TV browser, play a no-CORS
@@ -668,7 +835,108 @@ check('TV quality badge: rendered in grid tiles', (() => {
   const tvHtml = readFileSync(join(TV, 'index.html'), 'utf-8');
   check('round2: TV video has no controls attribute', !/<video[^>]*\scontrols[\s>]/.test(tvHtml));
   check('round2: TV Vazirmatn bundled locally, no Google Fonts',
-    tvCss.includes("url('../fonts/vazirmatn-vf.woff2')") && !tvHtml.includes('fonts.googleapis.com'));
+    tvCss.includes("url('../fonts/vazirmatn-regular.woff2')") && !tvHtml.includes('fonts.googleapis.com'));
+  // Static-weight Vazirmatn for old TV WebViews that reject the
+  // variable font (Reza's Panoramic TV showed a generic font).
+  check('font: TV static Regular+Bold woff2 with ttf fallback',
+    tvCss.includes("url('../fonts/vazirmatn-regular.woff2') format('woff2')") &&
+    tvCss.includes("url('../fonts/vazirmatn-regular.ttf') format('truetype')") &&
+    tvCss.includes("url('../fonts/vazirmatn-bold.woff2') format('woff2')") &&
+    tvCss.includes("url('../fonts/vazirmatn-bold.ttf') format('truetype')") &&
+    tvCss.includes('font-weight: 400;') && tvCss.includes('font-weight: 700;'));
+  check('font: no variable Vazirmatn face shadowing static faces',
+    !tvCss.includes('vazirmatn-vf.woff2') && !tvCss.includes('@supports (font-variation-settings'));
+  check('font: header weight 800/900 mapped to Bold static face',
+    (tvCss.match(/vazirmatn-bold\.woff2/g) || []).length >= 3
+    && tvCss.includes('font-weight: 800;') && tvCss.includes('font-weight: 900;'));
+  // Round 3: Vazirmatn FIRST in every TV stack (header still was
+  // not Vazir on Reza's TV after two fallback fixes).
+  check('font: TV brand-title stack starts with Vazirmatn at weight 800',
+    /\.brand-title \{ font-family: Vazirmatn, 'SiteHeadings', 'SiteBody', sans-serif;[^}]*font-weight: 800/.test(tvCss));
+  check('font: Vazirmatn first in every TV stack (or inherits)',
+    tvCss.split('\n').filter((l) => l.includes('font-family:'))
+      .every((l) => /font-family: (Vazirmatn|inherit)/.test(l)
+        || /font-family: '(SiteBody|SiteHeadings|Vazirmatn)';/.test(l)));
+  // Round 4: title smaller again (22px) + badge under category —
+  // at 26px with badge beside name, «ایران اینترنشنال» broke
+  // mid-word on Reza's TV (2026-12-13).
+  check('round4: tile title 22px, 2-line clamp, no nowrap',
+    /\.tile-name \{[^}]*font-size: 22px;[^}]*-webkit-line-clamp: 2;[^}]*max-height: 2\.6em;/.test(tvCss)
+    && !/\.tile-name \{[^}]*white-space: nowrap/.test(tvCss));
+  check('round4: badge small under category, no name-row',
+    /\.tile-badge-row \{ margin-top: 8px; \}/.test(tvCss)
+    && /\.quality-badge \{[^}]*font-size: 16px;[^}]*padding: 4px 10px;/.test(tvCss)
+    && !tvCss.includes('.tile-name-row'));
+  check('round4: tile min-height fits 2-line title + group + badge',
+    tvCss.includes('min-height: 192px;'));
+  check('font: every TV font stack includes Vazirmatn (or inherits)',
+    tvCss.split('\n').filter((l) => l.includes('font-family:'))
+      .every((l) => l.includes('Vazirmatn') || l.includes('inherit')
+        || /font-family: '(SiteBody|SiteHeadings)';/.test(l)));
+  const phoneCss = readFileSync(join(STATIC, 'styles.css'), 'utf-8');
+  check('font: phone static Regular+Bold woff2 with ttf fallback',
+    phoneCss.includes("url('fonts/vazirmatn-regular.woff2') format('woff2')") &&
+    phoneCss.includes("url('fonts/vazirmatn-bold.ttf') format('truetype')"));
+  check('font: phone no variable Vazirmatn shadow, 800 face present',
+    !phoneCss.includes('vazirmatn-vf.woff2') && phoneCss.includes('font-weight: 800;'));
+  check('font: every phone font stack includes Vazirmatn (or inherits)',
+    phoneCss.split('\n').filter((l) => l.includes('font-family:'))
+      .every((l) => l.includes('Vazirmatn') || l.includes('inherit')
+        || /font-family: '(SiteBody|SiteHeadings)';/.test(l)));
+  for (const f of ['vazirmatn-regular.woff2', 'vazirmatn-bold.woff2', 'vazirmatn-regular.ttf', 'vazirmatn-bold.ttf', 'vazirmatn-vf.woff2']) {
+    check('font: static/fonts/' + f + ' exists', existsSync(join(STATIC, 'fonts', f)));
+  }
+  check('fullscreen: button in TV HTML, top-right overscan-safe CSS',
+    tvHtml.includes('id="fullscreenBtn"') && tvCss.includes('.player-fullscreen { left: auto; right: 48px; }'));
+  check('fullscreen: controls-hidden CSS hides bar + corner buttons',
+    tvCss.includes('.player-overlay.controls-hidden .player-bar { display: none; }')
+    && tvCss.includes('.player-overlay.controls-hidden .player-exit'));
+  // Native layer: Capacitor's BridgeWebChromeClient cancels HTML5
+  // fullscreen instantly; patch-android must subclass it and show
+  // the custom view, with Back exiting it first.
+  const patchSrc = readFileSync(join(ROOT, 'android-app', 'scripts', 'patch-android.mjs'), 'utf-8');
+  check('fullscreen: patch-android subclasses BridgeWebChromeClient',
+    patchSrc.includes('new BridgeWebChromeClient(getBridge())')
+    && patchSrc.includes('public void onShowCustomView(View view, CustomViewCallback callback)')
+    && patchSrc.includes('public void onHideCustomView()'));
+  check('fullscreen: native Back exits custom view before page routing',
+    patchSrc.indexOf('if (customView != null)') < patchSrc.indexOf('__mahvarehHandleBack')
+    && patchSrc.includes('SYSTEM_UI_FLAG_IMMERSIVE_STICKY'));
+  // Round 3: no splash at all — plain dark drawables (no logo
+  // composite), launch theme without @drawable/splash, Android
+  // 12+ system splash with a transparent icon.
+  check('round3: no splash logo composited into drawables',
+    !patchSrc.includes('composite([{ input: artBuf, gravity: \'center\' }]).png().toBuffer()')
+    && patchSrc.includes('plain #0d0d0f canvas'));
+  check('round3: launch themes have no splash drawable, plain dark',
+    !patchSrc.includes('@drawable/splash</item>')
+    && (patchSrc.match(/android:windowBackground">#0d0d0f/g) || []).length >= 2);
+  check('round3: Android 12+ splash icon transparent, bg dark',
+    patchSrc.includes('windowSplashScreenAnimatedIcon">@drawable/splash_icon_transparent')
+    && patchSrc.includes('windowSplashScreenBackground">#0d0d0f')
+    && patchSrc.includes("splash_icon_transparent.xml"));
+  // Round 5: full-bleed TV banner (gradient expanded to the
+  // edges, no dark side bars) + scroll-padding so focus
+  // scrolling never crops the header.
+  check('round5: banner is full-bleed gradient, no dark canvas',
+    patchSrc.includes('makeBanner(320, 180')
+    && patchSrc.includes('stop-color="#f2403c"')
+    && patchSrc.includes('stop-color="#a51036"')
+    && patchSrc.includes("blend: 'dest-in'")
+    && !patchSrc.includes('bannerArt'));
+  check('round5: banner density variants generated',
+    patchSrc.includes("['xhdpi', 320, 180]") && patchSrc.includes("['xxxhdpi', 640, 360]"));
+  check('round5: TV CSS scroll-padding-top guards the header',
+    tvCss.includes('html { scroll-padding-top: 48px; }'));
+  // Round 6: custom language menu — no native <select> left in the
+  // TV shell (its dropdown never opens for D-pad Enter in the
+  // Android TV WebView), menu overlay + option styles present.
+  check('round6: TV shell has custom language menu, no native select',
+    !tvHtml.includes('<select') && tvHtml.includes('id="langBtn"')
+    && tvHtml.includes('id="langMenu"') && tvHtml.includes('id="langMenuList"'));
+  check('round6: language menu CSS (backdrop, panel, current, focus ring)',
+    tvCss.includes('.lang-menu-backdrop') && tvCss.includes('.lang-option.current')
+    && tvCss.includes('.lang-option.focused'));
 }
 
 server.close();

@@ -3,22 +3,24 @@
 // can be installed. Playlists and video streams are NEVER cached —
 // they are live network data, and analytics (/event) always goes to
 // the network.
-const CACHE = 'os-v22-themes';
+const CACHE = 'os-v35-upstream-merge';
 // NOTE: subtitles-worker.js and the Whisper model are deliberately
 // NOT precached — live subtitles load lazily on first tap only.
 const SHELL = [
   './',
   './index.html',
-  './app.js',
-  './data.js',
+  './app.js?v=35',
+  './data.js?v=35',
   './quality.json',
-  './styles.css',
-  './themes.css',
-  './theme.js',
+  './styles.css?v=35',
+  './themes.css?v=35',
+  './theme.js?v=35',
   './fonts/vazirmatn-vf.woff2',
+  './fonts/vazirmatn-regular.woff2',
+  './fonts/vazirmatn-bold.woff2',
   './hls.min.js',
-  './mp4-muxer.js',
-  './rec-mp4.js',
+  './mp4-muxer.js?v=35',
+  './rec-mp4.js?v=35',
   './telegram-web-app.js',
   './manifest.webmanifest',
   './icon-192.png',
@@ -60,6 +62,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   // App shell assets: cache first, refresh in the background.
+  // index.html references app.js/styles.css/etc. with ?v=<n> matching
+  // the CACHE version, so a fresh page never mixes with stale cached
+  // assets (2026-12-14: new gear button + old app.js = dead button).
   event.respondWith(
     caches.match(event.request).then((cached) => {
       const network = fetch(event.request).then((res) => {

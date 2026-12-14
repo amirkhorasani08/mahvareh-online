@@ -71,6 +71,7 @@ const I18N = {
     qualityAuto: 'خودکار',
     continueTitle: 'ادامه‌ی تماشا',
     sleepLabel: 'تایمر خواب',
+    fullscreenLabel: 'تمام‌صفحه',
     sleepOff: 'خاموش',
     sleepDone: 'تایمر خواب تموم شد — پخش متوقف شد.',
     radioLabel: '📻 رادیو',
@@ -103,6 +104,7 @@ const I18N = {
     qualityAuto: 'Auto',
     continueTitle: 'Continue watching',
     sleepLabel: 'Sleep timer',
+    fullscreenLabel: 'Fullscreen',
     sleepOff: 'Off',
     sleepDone: 'Sleep timer finished — playback stopped.',
     radioLabel: '📻 Radio',
@@ -135,6 +137,7 @@ const I18N = {
     qualityAuto: '自动',
     continueTitle: '继续观看',
     sleepLabel: '睡眠定时',
+    fullscreenLabel: '全屏',
     sleepOff: '关闭',
     sleepDone: '睡眠定时结束——已停止播放。',
     radioLabel: '📻 广播',
@@ -167,6 +170,7 @@ const I18N = {
     qualityAuto: 'تلقائي',
     continueTitle: 'متابعة المشاهدة',
     sleepLabel: 'مؤقت النوم',
+    fullscreenLabel: 'ملء الشاشة',
     sleepOff: 'إيقاف',
     sleepDone: 'انتهى مؤقت النوم — توقف التشغيل.',
     radioLabel: '📻 راديو',
@@ -199,6 +203,7 @@ const I18N = {
     qualityAuto: 'Авто',
     continueTitle: 'Продолжить просмотр',
     sleepLabel: 'Таймер сна',
+    fullscreenLabel: 'Во весь экран',
     sleepOff: 'Выкл',
     sleepDone: 'Таймер сна завершён — воспроизведение остановлено.',
     radioLabel: '📻 Радио',
@@ -252,7 +257,10 @@ const statusEl = document.getElementById('status');
 const countEl = document.getElementById('count');
 const emptyEl = document.getElementById('empty');
 const hintEl = document.getElementById('hint');
-const langSelect = document.getElementById('langSelect');
+const langBtn = document.getElementById('langBtn');
+const langBtnLabel = document.getElementById('langBtnLabel');
+const langMenu = document.getElementById('langMenu');
+const langMenuList = document.getElementById('langMenuList');
 const searchInput = document.getElementById('searchInput');
 const searchClearBtn = document.getElementById('searchClear');
 const playerOverlay = document.getElementById('playerOverlay');
@@ -264,9 +272,9 @@ const favBtn = document.getElementById('favBtn');
 const qualityBtn = document.getElementById('qualityBtn');
 const backBtn = document.getElementById('backBtn');
 const exitBtn = document.getElementById('exitBtn');
+const fullscreenBtn = document.getElementById('fullscreenBtn');
 const sleepBtn = document.getElementById('sleepBtn');
 const playBtn = document.getElementById('playBtn');
-const fsBtn = document.getElementById('fsBtn');
 const npEpgEl = document.getElementById('npEpg');
 const audioOverlay = document.getElementById('audioOverlay');
 const audioLogo = document.getElementById('audioLogo');
@@ -325,12 +333,93 @@ let searchSeq = 0;
 let feedPhase = 'loading';
 let searchPhase = 'ready';
 
+// --- Language menu (custom overlay, not a native select element) ---
+// The Android TV WebView never opens a native select dropdown for
+// a D-pad Enter press (activateFocused only focused it), so the
+// language button looked dead on Reza's TV (2026-12-13). This menu
+// is plain buttons the D-pad model drives like every other zone.
+const LANG_OPTIONS = [
+  { code: 'fa', label: '🇮🇷 فارسی' },
+  { code: 'en', label: '🇬🇧 English' },
+  { code: 'zh', label: '🇨🇳 中文' },
+  { code: 'ar', label: '🇸🇦 العربية' },
+  { code: 'ru', label: '🇷🇺 Русский' },
+];
+let langMenuOpen = false;
+let langMenuEls = [];
+
+function langOptionIndex(code) {
+  const i = LANG_OPTIONS.findIndex((o) => o.code === code);
+  return i < 0 ? 0 : i;
+}
+
+function updateLangButton() {
+  if (langBtnLabel) langBtnLabel.textContent = LANG_OPTIONS[langOptionIndex(lang)].label;
+  if (langBtn && langBtn.setAttribute) {
+    langBtn.setAttribute('aria-expanded', langMenuOpen ? 'true' : 'false');
+  }
+}
+
+function renderLangMenu() {
+  if (!langMenuList) return;
+  langMenuList.innerHTML = '';
+  langMenuEls = [];
+  LANG_OPTIONS.forEach((opt) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'lang-option' + (opt.code === lang ? ' current' : '');
+    if (b.classList) {
+      b.classList.add('lang-option');
+      if (opt.code === lang) b.classList.add('current');
+    }
+    b.textContent = opt.label + (opt.code === lang ? ' ✓' : '');
+    b._langCode = opt.code;
+    if (b.setAttribute) {
+      b.setAttribute('role', 'menuitemradio');
+      b.setAttribute('aria-checked', opt.code === lang ? 'true' : 'false');
+    }
+    b.addEventListener('click', () => chooseLang(opt.code));
+    langMenuList.appendChild(b);
+    langMenuEls.push(b);
+  });
+}
+
+function openLangMenu() {
+  if (!langMenu || playerOpen) return;
+  renderLangMenu();
+  langMenuOpen = true;
+  langMenu.hidden = false;
+  updateLangButton();
+  setFocus('langMenu', langOptionIndex(lang));
+}
+
+function closeLangMenu() {
+  if (!langMenuOpen) return;
+  langMenuOpen = false;
+  if (langMenu) langMenu.hidden = true;
+  updateLangButton();
+  // Focus returns to the language button, ring visible.
+  setFocus('lang', Math.max(0, langEls().indexOf(langBtn)));
+  try { if (langBtn && langBtn.focus) langBtn.focus(); } catch (e) { /* stub */ }
+}
+
+function chooseLang(code) {
+  applyLang(code);
+  closeLangMenu();
+}
+
+function toggleLangMenu() {
+  if (langMenuOpen) closeLangMenu();
+  else openLangMenu();
+}
+
 // --- Focus model (D-pad) ---
 // One focus ring, always visible, never lost. Zones: 'lang' (the
-// language select, one item), 'chips' (feed chips), 'grid' (channel
-// tiles), 'player' (the player bar buttons). focusIndex is the index
-// within the current zone. Edges clamp — focus never wraps around
-// and never leaves the screen.
+// language button, one item), 'langMenu' (the open language menu),
+// 'chips' (feed chips), 'grid' (channel tiles), 'player' (the
+// player bar buttons). focusIndex is the index within the current
+// zone. Edges clamp — focus never wraps around and never leaves
+// the screen.
 let focusZone = 'grid';
 let focusIndex = 0;
 let focusedEl = null;
@@ -348,19 +437,22 @@ let chipEls = [];
 let tileEls = [];
 
 function playerBtns() {
-  const out = [];
-  if (playBtn) out.push(playBtn);
-  if (fsBtn) out.push(fsBtn);
-  if (!altBtn.hidden) out.push(altBtn);
-  out.push(favBtn);
-  if (qualityBtn && !qualityBtn.hidden) out.push(qualityBtn);
-  out.push(backBtn);
-  if (sleepBtn) out.push(sleepBtn);
-  // The floating top-corner exit button is last in the zone: from
-  // the Back button, moving visually toward it (Left in RTL, Right
-  // in LTR) past Sleep reaches it.
-  out.push(exitBtn);
-  return out;
+  const bar = [];
+  // Fork addition: play/pause leads the bar.
+  if (playBtn) bar.push(playBtn);
+  if (!altBtn.hidden) bar.push(altBtn);
+  bar.push(favBtn);
+  if (qualityBtn && !qualityBtn.hidden) bar.push(qualityBtn);
+  bar.push(backBtn);
+  if (sleepBtn) bar.push(sleepBtn);
+  // Corner buttons join the zone in VISUAL order so ArrowLeft/Right
+  // walk the ring the way the eye sees it: fullscreen sits top-right,
+  // exit top-left. RTL reads right-to-left (fullscreen first, exit
+  // last); LTR reads left-to-right (exit first, fullscreen last).
+  if (!fullscreenBtn) return bar.concat([exitBtn]);
+  return RTL_LANGS.has(lang)
+    ? [fullscreenBtn].concat(bar, [exitBtn])
+    : [exitBtn].concat(bar, [fullscreenBtn]);
 }
 
 function searchEls() {
@@ -373,12 +465,13 @@ function langEls() {
   const out = [];
   const tb = document.getElementById('themeBtn');
   if (tb) out.push(tb);
-  if (langSelect) out.push(langSelect);
+  if (langBtn) out.push(langBtn);
   return out;
 }
 
 function focusedElement() {
   if (focusZone === 'lang') return langEls()[focusIndex] || null;
+  if (focusZone === 'langMenu') return langMenuEls[focusIndex] || null;
   if (focusZone === 'chips') return chipEls[focusIndex] || null;
   if (focusZone === 'search') return searchEls()[focusIndex] || null;
   if (focusZone === 'grid') return tileEls[focusIndex] || null;
@@ -394,12 +487,26 @@ function renderFocus() {
   if (focusZone === 'search') focusIndex = Math.max(0, Math.min(focusIndex, searchEls().length - 1));
   if (focusZone === 'grid') focusIndex = Math.max(0, Math.min(focusIndex, tileEls.length - 1));
   if (focusZone === 'player') focusIndex = Math.max(0, Math.min(focusIndex, playerBtns().length - 1));
+  if (focusZone === 'langMenu') focusIndex = Math.max(0, Math.min(focusIndex, langMenuEls.length - 1));
   if (focusZone === 'lang') focusIndex = Math.max(0, Math.min(focusIndex, langEls().length - 1));
   const el = focusedElement();
   focusedEl = el;
   if (el) {
     if (el.classList) el.classList.add('focused');
+    // Top zones (lang/chips/search) and the first grid row live
+    // under the header: scroll the page FULLY to the top so the
+    // title/subtitle are whole again. scrollIntoView('nearest')
+    // alone left the page scrolled just enough to show the chip
+    // with the header cropped at the top edge (Reza's TV,
+    // 2026-12-13: go down, come back up, header stays cut).
+    // scrollIntoView first so the chips row still scrolls
+    // horizontally to the focused chip, then pin the page top.
+    const atTop = focusZone === 'lang' || focusZone === 'langMenu' || focusZone === 'chips' ||
+      focusZone === 'search' || (focusZone === 'grid' && focusIndex < cols);
     try { if (el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); } catch (e) { /* stub */ }
+    if (atTop) {
+      try { if (typeof window !== 'undefined' && window.scrollTo) window.scrollTo(0, 0); } catch (e) { /* stub */ }
+    }
   }
 }
 
@@ -421,6 +528,11 @@ function horizDelta(dir) {
 }
 
 function moveFocus(dir) {
+  if (focusZone === 'langMenu') {
+    if (dir === 'down') setFocus('langMenu', Math.min(langMenuEls.length - 1, focusIndex + 1));
+    else if (dir === 'up') setFocus('langMenu', Math.max(0, focusIndex - 1));
+    return;
+  }
   if (focusZone === 'lang') {
     if (dir === 'down') setFocus('chips', 0);
     else if (dir === 'left' || dir === 'right') setFocus('lang', Math.max(0, Math.min(langEls().length - 1, focusIndex + horizDelta(dir))));
@@ -477,7 +589,11 @@ function activateFocused() {
   if (!el) return;
   if (focusZone === 'lang') {
     if (el.id === 'themeBtn') { el.click(); return; }
-    try { if (el.focus) el.focus(); } catch (e) { /* stub */ }
+    openLangMenu();
+    return;
+  }
+  if (focusZone === 'langMenu') {
+    if (el._langCode) chooseLang(el._langCode);
     return;
   }
   if (focusZone === 'chips') {
@@ -501,13 +617,13 @@ function activateFocused() {
   }
   if (focusZone === 'player') {
     if (el === playBtn) togglePlayPause();
-    else if (el === fsBtn) toggleFullscreen();
     else if (el === altBtn) tryAlternate();
     else if (el === favBtn) { if (currentChannel) toggleFav(currentChannel); }
     else if (el === qualityBtn) cycleQuality();
     else if (el === sleepBtn) cycleSleep();
     else if (el === backBtn) exitPlayer();
     else if (el === exitBtn) exitPlayer();
+    else if (el === fullscreenBtn) toggleFullscreen();
     return;
   }
 }
@@ -545,6 +661,34 @@ function onKey(e) {
   lastKey = k;
   lastKeyAt = now;
   lastKeyType = type;
+  // Open language menu captures the remote: up/down walk the
+  // options, Enter applies, Back/Escape closes unchanged. Number
+  // keys and grid navigation must not leak through the overlay.
+  if (langMenuOpen) {
+    if (k === 'ArrowDown') moveFocus('down');
+    else if (k === 'ArrowUp') moveFocus('up');
+    else if (k === 'Enter' || k === 'NumpadEnter') activateFocused();
+    else if (k === 'Escape' || k === 'Backspace' || k === 'BrowserBack') closeLangMenu();
+    if (e.preventDefault) e.preventDefault();
+    return;
+  }
+  // Remote media keys (fork addition) work even while the
+  // fullscreen controls are hidden.
+  if (playerOpen && (k === 'MediaPlayPause' || k === ' ' || kc === 179 || kc === 10252)) { togglePlayPause(); if (e.preventDefault) e.preventDefault(); return; }
+  if (playerOpen && (k === 'MediaPlay' || kc === 415)) { if (video.paused) togglePlayPause(); if (e.preventDefault) e.preventDefault(); return; }
+  if (playerOpen && (k === 'MediaPause' || kc === 19)) { if (!video.paused) togglePlayPause(); if (e.preventDefault) e.preventDefault(); return; }
+  // Fullscreen with auto-hidden controls: Back still exits
+  // fullscreen (handled below); any other key first just brings
+  // the controls back, so a blind OK press cannot hit ✕/Back.
+  if (playerOpen && isFullscreen()) {
+    const isBack = k === 'Escape' || k === 'Backspace' || k === 'BrowserBack';
+    if (controlsHidden && !isBack) {
+      showControls();
+      if (e.preventDefault) e.preventDefault();
+      return;
+    }
+    showControls(); // visible: restart the auto-hide countdown
+  }
   // Number keys 1-9 jump straight to a feed chip.
   if (playerOpen === false && /^[1-9]$/.test(k)) {
     const idx = parseInt(k, 10) - 1;
@@ -554,25 +698,15 @@ function onKey(e) {
     }
     return;
   }
-  if (playerOpen && fsActive() && barHidden) {
-    // Full screen with the bar hidden: the first key only brings the
-    // bar back (Back still leaves full screen below).
-    if (k !== 'Escape' && k !== 'Backspace' && k !== 'BrowserBack') {
-      showBarTemporarily(); if (e.preventDefault) e.preventDefault(); return;
-    }
-  }
-  if (playerOpen) showBarTemporarily();
-  if (playerOpen && (k === 'MediaPlayPause' || k === ' ' || kc === 179 || kc === 10252)) { togglePlayPause(); if (e.preventDefault) e.preventDefault(); return; }
-  if (playerOpen && (k === 'MediaPlay' || kc === 415)) { if (video.paused) togglePlayPause(); if (e.preventDefault) e.preventDefault(); return; }
-  if (playerOpen && (k === 'MediaPause' || kc === 19)) { if (!video.paused) togglePlayPause(); if (e.preventDefault) e.preventDefault(); return; }
   if (k === 'ArrowLeft') { moveFocus('left'); if (e.preventDefault) e.preventDefault(); }
   else if (k === 'ArrowRight') { moveFocus('right'); if (e.preventDefault) e.preventDefault(); }
   else if (k === 'ArrowUp') { moveFocus('up'); if (e.preventDefault) e.preventDefault(); }
   else if (k === 'ArrowDown') { moveFocus('down'); if (e.preventDefault) e.preventDefault(); }
   else if (k === 'Enter' || k === 'NumpadEnter') { activateFocused(); if (e.preventDefault) e.preventDefault(); }
   else if (k === 'Escape' || k === 'Backspace' || k === 'BrowserBack') {
-    // One step back at a time: player -> grid, search -> feed.
-    if (playerOpen && fsActive()) { exitFullscreen(); if (e.preventDefault) e.preventDefault(); }
+    // One step back at a time: fullscreen -> player -> grid,
+    // search -> feed.
+    if (playerOpen && isFullscreen()) { exitFullscreen(); if (e.preventDefault) e.preventDefault(); }
     else if (playerOpen) { exitPlayer(); if (e.preventDefault) e.preventDefault(); }
     else if (searchQuery) { clearSearch(); if (e.preventDefault) e.preventDefault(); }
   }
@@ -700,7 +834,7 @@ function setPlayerStatus(text, isError) {
 }
 
 function applyLang(l) {
-  setTimeout(() => { try { updatePlayBtn(); updateFsBtn(); } catch (e) { /* not ready */ } }, 0);
+  setTimeout(() => { try { updatePlayBtn(); } catch (e) { /* not ready */ } }, 0);
   if (!I18N[l]) l = 'fa';
   lang = l;
   document.documentElement.lang = l;
@@ -712,10 +846,12 @@ function applyLang(l) {
   updateSleepBtn();
   altBtn.textContent = S('tryOther');
   if (exitBtn) exitBtn.setAttribute('aria-label', S('back'));
+  if (fullscreenBtn) fullscreenBtn.setAttribute('aria-label', S('fullscreenLabel'));
   hintEl.textContent = S('hint');
   if (searchInput) searchInput.placeholder = S('searchPh');
   if (searchClearBtn) { searchClearBtn.textContent = '✕ ' + S('searchClear'); searchClearBtn.setAttribute('aria-label', S('searchClear')); }
-  if (langSelect) langSelect.value = l;
+  updateLangButton();
+  if (langMenuOpen) renderLangMenu();
   if (!currentChannel) setStatus(S('statusPick'));
   try { localStorage.setItem(LANG_KEY, l); } catch (e) { /* storage unavailable */ }
   renderChips();
@@ -754,8 +890,10 @@ function playIcon() {
   return s;
 }
 
-// Quality badge beside the channel name (same data.js helpers as
-// the phone app: probed quality.json wins, name marker is fallback).
+// Quality badge under the group/category line, small (Reza
+// 2026-12-13: beside the name it ate width and Persian names
+// broke mid-word — «ایران / ینتر...»). Same data.js helpers as
+// the phone app: probed quality.json wins, name marker is fallback.
 function qualityBadge(c) {
   const q = channelQuality(c);
   if (!q) return null;
@@ -791,19 +929,23 @@ function makeTile(c) {
   }
   const body = document.createElement('div');
   body.className = 'tile-body';
-  const nameRow = document.createElement('div');
-  nameRow.className = 'tile-name-row';
   const name = document.createElement('div');
   name.className = 'tile-name';
   name.textContent = displayChannelName(c);
-  nameRow.appendChild(name);
-  const badge = qualityBadge(c);
-  if (badge) nameRow.appendChild(badge);
   const group = document.createElement('div');
   group.className = 'tile-group';
   group.textContent = c.group || '';
-  body.appendChild(nameRow);
+  body.appendChild(name);
   body.appendChild(group);
+  // Badge on its own small row under the category (اخبار/موزیک…),
+  // aligned with the text start — never beside the name.
+  const badge = qualityBadge(c);
+  if (badge) {
+    const badgeRow = document.createElement('div');
+    badgeRow.className = 'tile-badge-row';
+    badgeRow.appendChild(badge);
+    body.appendChild(badgeRow);
+  }
   const epg = document.createElement('div');
   epg.className = 'tile-epg';
   epg.hidden = true;
@@ -1304,12 +1446,171 @@ function resetPlayer() {
 
 function openPlayer() {
   playerOpen = true;
+  resetFullscreenState();
   playerOverlay.hidden = false;
+}
+
+// --- Fullscreen (top-right ⛶, mirror of the top-left ✕) ---
+// Three layers, because each one fails somewhere (Reza's Android
+// TV, 2026-12-13: ⛶ did nothing at all — Capacitor's default
+// BridgeWebChromeClient.onShowCustomView() instantly calls
+// callback.onCustomViewHidden(), cancelling element fullscreen
+// before it starts; patch-android.mjs now installs a subclass
+// that really shows the custom view):
+//   1. real fullscreen on the player overlay (bar + corner
+//      buttons stay reachable),
+//   2. real fullscreen on the <video> (engines that only allow
+//      media fullscreen; webkit prefix for old TV WebViews),
+//   3. pseudo-fullscreen: a class that hides the bar + corner
+//      buttons so the video fills the viewport. Always works.
+// A watchdog covers engines that neither reject nor enter
+// fullscreen (silent no-op): if no fullscreenElement appears
+// shortly after a request, the next layer is tried.
+let pseudoFullscreen = false;
+let fsAttempt = 0;        // generation guard for async fallbacks
+let fsPending = false;    // a real-fullscreen request is in flight
+let controlsTimer = null; // auto-hide timer (fullscreen only)
+let controlsHidden = false;
+
+function isRealFullscreen() {
+  return !!(document.fullscreenElement || document.webkitFullscreenElement);
+}
+function isFullscreen() {
+  return isRealFullscreen() || pseudoFullscreen;
+}
+function updateFullscreenBtn() {
+  if (!fullscreenBtn) return;
+  const on = isFullscreen();
+  fullscreenBtn.classList.toggle('is-fullscreen', on);
+  fullscreenBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+}
+
+// Controls auto-hide after 3s idle in (pseudo-)fullscreen; any
+// D-pad key brings them back (first press only shows, see onKey).
+function showControls() {
+  controlsHidden = false;
+  if (playerOverlay && playerOverlay.classList) {
+    playerOverlay.classList.remove('controls-hidden');
+  }
+  if (controlsTimer) { clearTimeout(controlsTimer); controlsTimer = null; }
+  if (playerOpen && isFullscreen()) {
+    controlsTimer = setTimeout(() => {
+      controlsTimer = null;
+      if (playerOpen && isFullscreen()) {
+        controlsHidden = true;
+        if (playerOverlay && playerOverlay.classList) {
+          playerOverlay.classList.add('controls-hidden');
+        }
+      }
+    }, 3000);
+  }
+}
+
+function enterPseudoFullscreen() {
+  fsPending = false;
+  pseudoFullscreen = true;
+  if (playerOverlay && playerOverlay.classList) {
+    playerOverlay.classList.add('pseudo-fullscreen');
+  }
+  updateFullscreenBtn();
+  showControls();
+}
+
+function exitPseudoFullscreen() {
+  pseudoFullscreen = false;
+  if (playerOverlay && playerOverlay.classList) {
+    playerOverlay.classList.remove('pseudo-fullscreen');
+  }
+  updateFullscreenBtn();
+  showControls();
+}
+
+function resetFullscreenState() {
+  fsAttempt++;
+  fsPending = false;
+  pseudoFullscreen = false;
+  controlsHidden = false;
+  if (controlsTimer) { clearTimeout(controlsTimer); controlsTimer = null; }
+  if (playerOverlay && playerOverlay.classList) {
+    playerOverlay.classList.remove('pseudo-fullscreen');
+    playerOverlay.classList.remove('controls-hidden');
+  }
+  updateFullscreenBtn();
+}
+
+function exitFullscreen() {
+  fsAttempt++;
+  fsPending = false;
+  if (pseudoFullscreen) { exitPseudoFullscreen(); return; }
+  try {
+    const p = document.exitFullscreen ? document.exitFullscreen()
+      : (document.webkitExitFullscreen && document.webkitExitFullscreen());
+    if (p && p.catch) p.catch(() => {});
+  } catch (e) { /* not fullscreen */ }
+  showControls();
+}
+
+// Try one fullscreen request; on rejection, throw, missing API,
+// or a silent no-op (watchdog), run `next`.
+function tryFullscreenRequest(el, gen, next) {
+  if (!el) { next(); return; }
+  const req = el.requestFullscreen || el.webkitRequestFullscreen
+    || el.webkitEnterFullscreen;
+  if (!req) { next(); return; }
+  let settled = false;
+  const fail = () => {
+    if (settled || gen !== fsAttempt || !playerOpen) return;
+    settled = true;
+    next();
+  };
+  try {
+    const p = req.call(el);
+    if (p && p.catch) p.catch(fail);
+  } catch (e) { fail(); return; }
+  // Silent no-op watchdog: some WebViews resolve (or return
+  // undefined) without ever entering fullscreen.
+  setTimeout(() => {
+    if (gen !== fsAttempt || !playerOpen) return;
+    if (!isRealFullscreen()) fail();
+  }, 800);
+}
+
+function toggleFullscreen() {
+  if (isFullscreen()) { exitFullscreen(); return; }
+  if (fsPending) {
+    // Second press while a request is in flight cancels it.
+    fsAttempt++;
+    fsPending = false;
+    return;
+  }
+  fsPending = true;
+  const gen = ++fsAttempt;
+  tryFullscreenRequest(playerOverlay, gen, () => {
+    tryFullscreenRequest(video, gen, () => {
+      if (gen === fsAttempt && playerOpen) enterPseudoFullscreen();
+    });
+  });
+}
+
+function onFullscreenChange() {
+  if (isRealFullscreen()) {
+    // Real fullscreen landed: cancel pending fallbacks and start
+    // the controls auto-hide countdown.
+    fsAttempt++;
+    fsPending = false;
+  }
+  updateFullscreenBtn();
+  showControls();
+}
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('fullscreenchange', onFullscreenChange);
+  document.addEventListener('webkitfullscreenchange', onFullscreenChange);
 }
 
 function exitPlayer() {
   if (!playerOpen) return;
-  if (fsActive()) exitFullscreen();
+  if (isRealFullscreen()) exitFullscreen();
+  resetFullscreenState();
   playerOpen = false;
   resetPlayer();
   if (audioOverlay) audioOverlay.hidden = true;
@@ -1334,6 +1635,8 @@ function exitPlayer() {
 // grid, search -> feed), false at the root so Android exits the app.
 if (typeof window !== 'undefined') {
   window.__mahvarehHandleBack = function () {
+    if (langMenuOpen) { closeLangMenu(); return true; }
+    if (playerOpen && isFullscreen()) { exitFullscreen(); return true; }
     if (playerOpen) { exitPlayer(); return true; }
     if (searchQuery) { clearSearch(); return true; }
     return false;
@@ -1631,7 +1934,7 @@ function play(c, keepTried) {
     // On failure only: show «منبع دیگه» and focus it, so OK tries
     // another source for the same channel.
     altBtn.hidden = false;
-    setFocus('player', 0);
+    setFocus('player', playerBtns().indexOf(altBtn));
   };
   currentFail = fail;
   currentPlaying = () => {
@@ -1790,11 +2093,20 @@ favBtn.addEventListener('click', () => { if (currentChannel) toggleFav(currentCh
 qualityBtn.addEventListener('click', () => { cycleQuality(); });
 backBtn.addEventListener('click', () => { exitPlayer(); });
 if (playBtn) playBtn.addEventListener('click', () => { togglePlayPause(); });
-if (fsBtn) fsBtn.addEventListener('click', () => { toggleFullscreen(); });
 exitBtn.addEventListener('click', () => { exitPlayer(); });
-if (langSelect) {
-  langSelect.addEventListener('change', () => {
-    applyLang(langSelect.value);
+if (fullscreenBtn) fullscreenBtn.addEventListener('click', () => { toggleFullscreen(); });
+if (langBtn) {
+  langBtn.addEventListener('click', () => {
+    // Mouse/air-mouse: sync the D-pad ring to the button, then
+    // toggle the same menu Enter opens.
+    if (!langMenuOpen) setFocus('lang', 0);
+    toggleLangMenu();
+  });
+}
+if (langMenu) {
+  // Backdrop click (outside the panel) closes without a change.
+  langMenu.addEventListener('click', (e) => {
+    if (e && e.target === langMenu) closeLangMenu();
   });
 }
 
@@ -1807,6 +2119,9 @@ function detectLang() {
 }
 
 (async function init() {
+  // Always start at the very top (header whole), never restored
+  // mid-page by the WebView.
+  try { if (typeof window !== 'undefined' && window.scrollTo) window.scrollTo(0, 0); } catch (e) { /* stub */ }
   applyLang(detectLang());
   sendEvent('app_open');
   if (searchClearBtn) searchClearBtn.hidden = true;
@@ -1817,49 +2132,21 @@ function detectLang() {
 })();
 
 
-// --- Play/pause and full screen (fork addition) ---
-// TV browsers (LG webOS, Samsung, Android TV) show the page inside
-// their own window chrome; the Fullscreen API removes it. Where the
-// API is missing or refused, a CSS full screen hides the player bar
-// instead. In either mode the bar auto-hides and any remote key
-// brings it back.
+// --- Play/pause and remote media keys (fork addition) ---
+// Full screen and the auto-hiding controls come from upstream's
+// three-layer implementation above (fullscreenBtn); this adds a
+// play/pause button to the bar and the remote's media keys.
 const TVX = {
-  fa: { pause: '⏸ توقف', play: '▶ پخش', fs: '⛶ تمام صفحه', fsExit: '⛶ خروج از تمام صفحه' },
-  en: { pause: '⏸ Pause', play: '▶ Play', fs: '⛶ Full screen', fsExit: '⛶ Exit full screen' },
-  ar: { pause: '⏸ إيقاف', play: '▶ تشغيل', fs: '⛶ ملء الشاشة', fsExit: '⛶ إنهاء ملء الشاشة' },
-  zh: { pause: '⏸ 暂停', play: '▶ 播放', fs: '⛶ 全屏', fsExit: '⛶ 退出全屏' },
-  ru: { pause: '⏸ Пауза', play: '▶ Играть', fs: '⛶ Во весь экран', fsExit: '⛶ Выйти' },
+  fa: { pause: '⏸ توقف', play: '▶ پخش' },
+  en: { pause: '⏸ Pause', play: '▶ Play' },
+  ar: { pause: '⏸ إيقاف', play: '▶ تشغيل' },
+  zh: { pause: '⏸ 暂停', play: '▶ 播放' },
+  ru: { pause: '⏸ Пауза', play: '▶ Играть' },
 };
 function TS(k) { return (TVX[lang] && TVX[lang][k]) || TVX.fa[k]; }
-let pseudoFs = false;
-let barHidden = false;
-let barTimer = 0;
-function nativeFsEl() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
-function fsActive() { return !!nativeFsEl() || pseudoFs; }
 function updatePlayBtn() {
   if (!playBtn) return;
   playBtn.textContent = video.paused ? TS('play') : TS('pause');
-}
-function updateFsBtn() {
-  if (!fsBtn) return;
-  fsBtn.textContent = fsActive() ? TS('fsExit') : TS('fs');
-  playerOverlay.classList.toggle('tv-full', fsActive());
-  if (fsActive()) scheduleBarHide(); else showBar();
-}
-function showBar() {
-  clearTimeout(barTimer);
-  barHidden = false;
-  playerOverlay.classList.remove('bar-hidden');
-}
-function scheduleBarHide() {
-  clearTimeout(barTimer);
-  barTimer = setTimeout(() => {
-    if (playerOpen && fsActive() && !video.paused) { barHidden = true; playerOverlay.classList.add('bar-hidden'); }
-  }, 5000);
-}
-function showBarTemporarily() {
-  showBar();
-  if (fsActive()) scheduleBarHide();
 }
 function togglePlayPause() {
   if (!currentChannel) return;
@@ -1870,34 +2157,9 @@ function togglePlayPause() {
     video.pause();
   }
   updatePlayBtn();
-  showBarTemporarily();
+  if (isFullscreen()) showControls();
 }
-function toggleFullscreen() {
-  if (fsActive()) { exitFullscreen(); return; }
-  const el = document.documentElement;
-  const req = el.requestFullscreen || el.webkitRequestFullscreen || el.webkitRequestFullScreen;
-  let done = false;
-  if (req) {
-    try {
-      const r = req.call(el);
-      done = true;
-      if (r && r.catch) r.catch(() => { pseudoFs = true; updateFsBtn(); });
-    } catch (e) { done = false; }
-  }
-  if (!done) { pseudoFs = true; updateFsBtn(); }
-}
-function exitFullscreen() {
-  if (nativeFsEl()) {
-    const ex = document.exitFullscreen || document.webkitExitFullscreen || document.webkitCancelFullScreen;
-    try { const r = ex && ex.call(document); if (r && r.catch) r.catch(() => {}); } catch (e) { /* ignore */ }
-  }
-  pseudoFs = false;
-  updateFsBtn();
-}
-document.addEventListener('fullscreenchange', updateFsBtn);
-document.addEventListener('webkitfullscreenchange', updateFsBtn);
 video.addEventListener('play', updatePlayBtn);
-video.addEventListener('pause', () => { updatePlayBtn(); showBar(); });
-video.addEventListener('playing', () => { updatePlayBtn(); if (fsActive()) scheduleBarHide(); });
+video.addEventListener('pause', () => { updatePlayBtn(); if (isFullscreen()) showControls(); });
+video.addEventListener('playing', updatePlayBtn);
 updatePlayBtn();
-updateFsBtn();

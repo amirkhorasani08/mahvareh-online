@@ -1,19 +1,42 @@
 name: Android APK (phone + Android TV)
 
-# Builds a debug APK of ماهواره آنلاین on GitHub's machines —
-# no local Android Studio / SDK needed. Download the APK from the
-# run's Artifacts section and sideload it on phone or Android TV.
+# Builds APKs of ماهواره آنلاین on GitHub's machines —
+# no local Android Studio / SDK needed.
+#
+# Debug: every push to main (android-app/ or static/) and manual
+# dispatch — download app-debug.apk from the run's Artifacts.
+#
+# Release: push a tag like v1.0.0 (or dispatch manually with the
+# "release" input ticked). The release job signs with the keystore
+# from repo secrets and, on a tag, publishes a GitHub Release with
+# asset mahvareh-online.apk — a stable name so the landing page can
+# link https://github.com/mahvareh-online/mahvareh-online/releases/latest/download/mahvareh-online.apk
+# forever; the version lives in the release title/tag.
+#
+# Required repo secrets (Settings -> Secrets and variables -> Actions):
+#   KEYSTORE_BASE64    base64 of the release .keystore file
+#   KEYSTORE_PASSWORD  keystore password
+#   KEY_ALIAS          key alias inside the keystore
+#   KEY_PASSWORD       key password
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: 'Build signed release APK (no GitHub Release without a tag)'
+        type: boolean
+        default: false
   push:
     branches: [main]
-    paths:
-      - 'android-app/**'
-      - 'static/**'
-      - '.github/workflows/android.yml'
+    tags: ['v*']
+    # No paths filter: it would also apply to tag pushes and can
+    # skip the release build. Debug job is gated to non-tag refs.
+
+permissions:
+  contents: write # release job creates the GitHub Release
 
 jobs:
   build-debug-apk:
+    if: ${{ !startsWith(github.ref, 'refs/tags/') && !inputs.release }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -71,3 +94,90 @@ jobs:
           name: mahvareh-online-debug-apk
           path: android-app/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+  build-release-apk:
+    if: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.release }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: android-app/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install Android SDK packages
+        run: |
+          export PATH="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android-app/package-lock.json') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Install JS dependencies
+        run: npm ci
+
+      - name: Sync web UI into www/
+        run: npm run sync-www
+
+      - name: Generate Android project
+        run: |
+          npx cap add android
+          npx cap sync android
+          npm run patch-android
+
+      - name: Decode release keystore
+        env:
+          KEYSTORE_FILE_PASSPHRASE: ${{ secrets.KEYSTORE_FILE_PASSPHRASE }}
+        run: |
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in release.p12.enc -out "$RUNNER_TEMP/release.keystore" -pass env:KEYSTORE_FILE_PASSPHRASE
+          wc -c "$RUNNER_TEMP/release.keystore"
+          sha256sum "$RUNNER_TEMP/release.keystore"
+
+      - name: Build signed release APK
+        working-directory: android-app/android
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/release.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --stacktrace
+
+      # Stable asset name (version in release title) so
+      # releases/latest/download/mahvareh-online.apk never breaks.
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk mahvareh-online.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mahvareh-online-release-apk
+          path: android-app/mahvareh-online.apk
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" mahvareh-online.apk \
+            --title "Mahvareh Online v$VERSION" \
+            --notes "اپ اندروید ماهواره آنلاین (گوشی + Android TV) — نسخه $VERSION. فایل mahvareh-online.apk را دانلود و نصب کنید." \
+          || gh release upload "$GITHUB_REF_NAME" mahvareh-online.apk --clobber

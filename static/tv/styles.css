@@ -2,24 +2,61 @@
    Designed for a remote control, not a mouse or touch screen:
    large text everywhere (nothing below 24px), large tiles, and a
    high-contrast focus ring — the focused element is always obvious
-   from across the room. Same fonts as the phone app (SiteBody for
-   body, SiteHeadings for headings), served by the Worker. */
+   from across the room. Vazirmatn (bundled locally) is FIRST in
+   every stack on TV: after two rounds of the Worker fonts /
+   variable-font fallback leaving Reza's TV header in a system
+   font (2026-12-13), the local static Vazirmatn faces are the
+   primary TV font and SiteBody/SiteHeadings only follow it. */
 @font-face {
   font-family: 'SiteBody';
   src: url('https://mahvareh-online.reza-shakeri.workers.dev/fonts/body-vf.woff2') format('woff2-variations');
   font-weight: 100 1000;
   font-display: swap;
 }
-/* Vazirmatn fallback, bundled locally (OFL, fonts/OFL.txt): if the
-   Worker fonts fail to load (offline APK, filtered host), Persian
-   text falls back to Vazirmatn instead of a system font. It sits
-   after SiteBody/SiteHeadings in every stack below. */
+/* Vazirmatn, bundled locally (OFL, fonts/OFL.txt), FIRST in every
+   TV stack below — guaranteed to load offline in the APK and on
+   old TV WebViews, unlike the Worker's variable fonts. */
+/* Static weights FIRST: old TV WebViews (pre-variable-font
+   Chromium) reject format('woff2-variations') and the 100-900
+   weight-range syntax, so a variable-only face never loads there
+   (Reza's Panoramic TV, 2026-12-13: generic system font). Static
+   woff2 (Chrome 36+) with a ttf fallback loads everywhere. */
 @font-face {
   font-family: 'Vazirmatn';
-  src: url('../fonts/vazirmatn-vf.woff2') format('woff2-variations');
-  font-weight: 100 900;
+  src: url('../fonts/vazirmatn-regular.woff2') format('woff2'),
+       url('../fonts/vazirmatn-regular.ttf') format('truetype');
+  font-weight: 400;
   font-display: swap;
 }
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('../fonts/vazirmatn-bold.woff2') format('woff2'),
+       url('../fonts/vazirmatn-bold.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+}
+/* Header weights: brand-title uses 800 — map 800/900 to the Bold
+   file with single-weight faces (no range syntax for old WebViews). */
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('../fonts/vazirmatn-bold.woff2') format('woff2'),
+       url('../fonts/vazirmatn-bold.ttf') format('truetype');
+  font-weight: 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('../fonts/vazirmatn-bold.woff2') format('woff2'),
+       url('../fonts/vazirmatn-bold.ttf') format('truetype');
+  font-weight: 900;
+  font-display: swap;
+}
+/* No variable Vazirmatn face: an @supports-gated variable face
+   can pass the @supports test on old TV WebViews yet fail to
+   load (woff2-variations unsupported), shadowing the static
+   faces above at every weight — header title AND subtitle
+   fell back to a system font (Reza's TV, 2026-12-13). Static
+   faces only; they load on every Chromium. */
 @font-face {
   font-family: 'SiteHeadings';
   src: url('https://mahvareh-online.reza-shakeri.workers.dev/fonts/headings-vf.woff2') format('woff2-variations');
@@ -41,10 +78,13 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; padding: 0; }
+/* Focus scrollIntoView must never park the page with the header
+   cropped at the top edge (Reza's TV, 2026-12-13). */
+html { scroll-padding-top: 48px; }
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: 'SiteBody', Vazirmatn, system-ui, -apple-system, sans-serif;
+  font-family: Vazirmatn, 'SiteBody', system-ui, -apple-system, sans-serif;
   font-size: 24px;
   line-height: 1.5;
   overflow-x: hidden;
@@ -54,10 +94,10 @@ body {
 .app { max-width: 1920px; margin: 0 auto; padding: 48px 64px 64px; }
 .topbar { display: flex; align-items: center; padding-bottom: 28px; }
 .brand { display: flex; flex-direction: column; margin-inline-end: 32px; }
-.brand-title { font-family: 'SiteHeadings', 'SiteBody', Vazirmatn, sans-serif; font-size: 44px; font-weight: 800; line-height: 1.2; }
+.brand-title { font-family: Vazirmatn, 'SiteHeadings', 'SiteBody', sans-serif; font-size: 44px; font-weight: 800; line-height: 1.2; }
 .brand-sub { font-size: 24px; color: var(--muted); }
+.lang-wrap { margin-inline-start: auto; }
 .lang-select {
-  margin-inline-start: auto;
   padding: 12px 20px;
   border-radius: 999px;
   border: 2px solid var(--border);
@@ -67,8 +107,48 @@ body {
   font-size: 24px;
   cursor: pointer;
   outline: none;
+  white-space: nowrap;
 }
+.lang-chevron { margin-inline-start: 10px; color: var(--muted); }
 .lang-select.focused { border-color: var(--focus); box-shadow: 0 0 0 4px var(--focus-glow); }
+/* Custom language menu (replaces the native select dropdown,
+   which never opens for D-pad Enter in the Android TV WebView).
+   Backdrop click closes; the panel sits under the language button
+   (physical left in RTL, right in LTR — where the button is). */
+.lang-menu-backdrop {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 1100;
+  background: rgba(0, 0, 0, 0.55);
+}
+.lang-menu {
+  position: absolute; top: 140px;
+  width: 380px;
+  padding: 16px;
+  border-radius: 24px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+}
+[dir="rtl"] .lang-menu { left: 64px; }
+[dir="ltr"] .lang-menu { right: 64px; }
+.lang-option {
+  display: block;
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 18px 24px;
+  border-radius: 16px;
+  border: 2px solid transparent;
+  background: var(--surface2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 26px;
+  text-align: start;
+  cursor: pointer;
+  outline: none;
+  white-space: nowrap;
+}
+.lang-option:last-child { margin-bottom: 0; }
+.lang-option.current { border-color: var(--accent); font-weight: 700; }
+.lang-option.focused { border-color: var(--focus); box-shadow: 0 0 0 4px var(--focus-glow); transform: scale(1.03); }
 
 /* Feed chips: one horizontal row, scrolls with focus.
    Spacing is via margins, NOT the `gap` property — old TV browsers
@@ -142,12 +222,15 @@ body {
 .tile {
   display: block;
   width: 100%;
-  min-height: 168px;
+  height: 100%;
+  /* Fits logo (112px) and a 2-line title + group + badge row
+     (+ EPG line when present) without clipping. */
+  min-height: 192px;
   text-align: start;
   background: var(--surface);
   border: 2px solid var(--border);
   border-radius: 20px;
-  padding: 28px 36px;
+  padding: 24px 32px;
   color: var(--text);
   font-family: inherit;
   cursor: pointer;
@@ -169,20 +252,28 @@ body {
 [dir="ltr"] .tile-logo, [dir="ltr"] .tile-play { margin-right: 32px; }
 .tile-play svg { width: 48px; height: 48px; fill: #fff; margin-inline-start: 4px; }
 .tile-body { flex: 1; min-width: 0; }
+/* Smaller title + wrap to 2 lines before ellipsis: at 30px
+   nowrap, names like "TV Afghanistan 1" truncated to
+   "...nistan 1" on Reza's TV (2026-12-13); at 26px with the
+   badge beside it, «ایران اینترنشنال» still broke mid-word.
+   22px with the full text width shows names like «ایران
+   اینترنشنال (سرور خارج)» cleanly over 2 lines; max-height
+   caps engines without -webkit-line-clamp at the same 2 lines. */
 .tile-name {
-  font-family: 'SiteHeadings', 'SiteBody', Vazirmatn, sans-serif;
-  font-weight: 700; font-size: 30px; line-height: 1.3;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-family: Vazirmatn, 'SiteHeadings', 'SiteBody', sans-serif;
+  font-weight: 700; font-size: 22px; line-height: 1.3;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  max-height: 2.6em;
+  overflow: hidden; text-overflow: ellipsis; overflow-wrap: break-word;
 }
 .tile-group { font-size: 24px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* Quality badge beside the channel name. Margins, not gap — old TV
-   browsers ignore flex gap (see .chips note above). */
-.tile-name-row { display: flex; align-items: center; min-width: 0; }
-.tile-name { min-width: 0; }
+/* Quality badge small, on its own row UNDER the category line
+   (Reza 2026-12-13), aligned with the text start. */
+.tile-badge-row { margin-top: 8px; }
 .quality-badge {
-  flex: 0 0 auto; margin-inline-start: 16px;
-  font-size: 20px; font-weight: 700; line-height: 1;
-  padding: 6px 12px; border-radius: 999px;
+  display: inline-block;
+  font-size: 16px; font-weight: 700; line-height: 1;
+  padding: 4px 10px; border-radius: 999px;
   border: 2px solid var(--border); color: var(--muted);
   direction: ltr; unicode-bidi: isolate;
 }
@@ -249,7 +340,7 @@ body {
    below the visible area — this button is the always-visible way
    out. It sits 32px in from the edges (overscan-safe) and is part
    of the D-pad player zone. */
-.player-exit {
+.player-exit, .player-fullscreen {
   position: absolute; top: 48px; left: 48px; z-index: 10;
   width: 72px; height: 72px; border-radius: 50%;
   border: 3px solid rgba(255, 255, 255, 0.6);
@@ -261,7 +352,25 @@ body {
   outline: none;
   display: flex; align-items: center; justify-content: center;
 }
-.player-exit.focused { border-color: var(--focus); box-shadow: 0 0 0 4px var(--focus-glow); transform: scale(1.08); }
+.player-exit.focused, .player-fullscreen.focused { border-color: var(--focus); box-shadow: 0 0 0 4px var(--focus-glow); transform: scale(1.08); }
+/* Fullscreen toggle: mirror of the exit ✕ — top-RIGHT corner, same
+   row, same overscan-safe 48px inset (Reza, 2026-12-13). Physical
+   right, not inline-end, so it stays right in RTL and LTR alike. */
+.player-fullscreen { left: auto; right: 48px; }
+.player-fullscreen.is-fullscreen { background: rgba(255, 0, 0, 0.75); }
+/* Pseudo-fullscreen fallback (engines where real fullscreen is
+   unavailable, e.g. a WebView without custom-view handling): the
+   overlay is already fixed to the viewport, so hiding the bar
+   lets the video fill the whole screen. Controls auto-hide after
+   3s idle in real AND pseudo fullscreen (.controls-hidden, set
+   from app.js); any D-pad key brings them back. display:none on
+   the bar (not just opacity) so the video reclaims its height. */
+.player-overlay.controls-hidden .player-bar { display: none; }
+.player-overlay.controls-hidden .player-exit,
+.player-overlay.controls-hidden .player-fullscreen {
+  opacity: 0;
+  pointer-events: none;
+}
 .player-bar {
   display: flex; align-items: center;
   flex: 0 0 auto;
@@ -273,7 +382,7 @@ body {
 }
 .player-bar > * { margin-inline-end: 20px; }
 .player-bar > *:last-child { margin-inline-end: 0; }
-.np-name { font-family: 'SiteHeadings', 'SiteBody', Vazirmatn, sans-serif; font-weight: 800; font-size: 32px; }
+.np-name { font-family: Vazirmatn, 'SiteHeadings', 'SiteBody', sans-serif; font-weight: 800; font-size: 32px; }
 .np-group { font-size: 24px; color: var(--muted); background: var(--surface2); border: 1px solid var(--border); border-radius: 999px; padding: 4px 16px; }
 .player-status { font-size: 24px; color: var(--muted); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .player-status.error { color: #ff9a9a; }
@@ -297,7 +406,7 @@ body {
    Margins, not gap — old TV browsers ignore flex gap. */
 .audio-overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #000; z-index: 2; pointer-events: none; }
 .audio-logo { width: 220px; height: 220px; border-radius: 24px; object-fit: contain; background: #fff; margin-bottom: 28px; }
-.audio-name { font-family: 'SiteHeadings', 'SiteBody', Vazirmatn, sans-serif; font-weight: 800; font-size: 44px; }
+.audio-name { font-family: Vazirmatn, 'SiteHeadings', 'SiteBody', sans-serif; font-weight: 800; font-size: 44px; }
 .np-epg { font-size: 24px; color: var(--muted); }
 .tile-epg { font-size: 20px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 4px; }
 

@@ -140,13 +140,22 @@ const I18N = {
     recSegmentMode: 'در حال ضبط تکه‌ای (TS)…',
     recSegOffset: 'ضبط تکه‌ای ممکنه چند ثانیه با چیزی که می‌بینی اختلاف داشته باشه',
     subtitleLabel: 'زیرنویس زنده',
-    subtitleLoading: 'در حال دانلود مدل زیرنویس… {pct}٪',
-    subtitleListening: 'در حال گوش دادن…',
     subtitleNoChannel: 'اول یه شبکه رو پخش کن، بعد زیرنویس زنده رو بزن.',
     subtitleUnsupported: 'زیرنویس زنده تو این مرورگر پشتیبانی نمی‌شه.',
     subtitleNoAudio: 'صدای این شبکه برای زیرنویس در دسترس نیست — یه شبکه‌ی دیگه رو امتحان کن.',
+    subtitleIosUnsupported: 'زیرنویس زنده روی این آیفون پشتیبانی نمی‌شه — روی اندروید یا دسکتاپ امتحان کن.',
     subtitleLoadFail: 'دانلود مدل زیرنویس نشد — اینترنت رو چک کن و دوباره بزن.',
     subtitleFail: 'زیرنویس زنده متوقف شد — دوباره بزن تا از نو شروع بشه.',
+    subtitleSettings: 'تنظیمات زیرنویس',
+    subLangLabel: 'زبان شبکه',
+    subLangAuto: 'خودکار',
+    subOutputLabel: 'خروجی زیرنویس',
+    subOutputSame: 'همان زبان شبکه',
+    subOutputEn: 'ترجمه به انگلیسی',
+    subSizeLabel: 'اندازه‌ی زیرنویس',
+    subSizeSmall: 'کوچک',
+    subSizeMedium: 'متوسط',
+    subSizeLarge: 'بزرگ',
     vlcLabel: 'پخش در VLC',
     proxyLabel: 'پخش با پروکسی',
     nativeFail: 'پخش مستقیم این شبکه نشد — می‌تونی با VLC امتحان کنی یا منبع دیگه رو بزنی.',
@@ -208,13 +217,22 @@ const I18N = {
     recSegmentMode: 'Recording segments (TS)…',
     recSegOffset: 'Segment recording may be a few seconds ahead of what you see',
     subtitleLabel: 'Live captions',
-    subtitleLoading: 'Downloading the caption model… {pct}%',
-    subtitleListening: 'Listening…',
     subtitleNoChannel: 'Play a channel first, then tap Live captions.',
     subtitleUnsupported: 'Live captions are not supported in this browser.',
     subtitleNoAudio: 'This channel’s audio is not available for captions — try another channel.',
+    subtitleIosUnsupported: 'Live captions are not supported on this iPhone — try Android or desktop.',
     subtitleLoadFail: 'Couldn’t download the caption model — check your connection and tap again.',
     subtitleFail: 'Live captions stopped — tap again to restart.',
+    subtitleSettings: 'Caption settings',
+    subLangLabel: 'Channel language',
+    subLangAuto: 'Auto',
+    subOutputLabel: 'Caption output',
+    subOutputSame: 'Same as channel',
+    subOutputEn: 'Translate to English',
+    subSizeLabel: 'Caption size',
+    subSizeSmall: 'Small',
+    subSizeMedium: 'Medium',
+    subSizeLarge: 'Large',
     vlcLabel: 'Play in VLC',
     proxyLabel: 'Play via proxy',
     nativeFail: 'Direct playback failed — try VLC or another source.',
@@ -276,13 +294,22 @@ const I18N = {
     recSegmentMode: '正在分段录制 (TS)…',
     recSegOffset: '分段录制可能比您看到的画面快几秒',
     subtitleLabel: '实时字幕',
-    subtitleLoading: '正在下载字幕模型… {pct}%',
-    subtitleListening: '正在聆听…',
     subtitleNoChannel: '请先播放一个频道，再点击实时字幕。',
     subtitleUnsupported: '此浏览器不支持实时字幕。',
     subtitleNoAudio: '此频道的音频无法用于字幕——请试试其他频道。',
+    subtitleIosUnsupported: '此 iPhone 不支持实时字幕——请在 Android 或桌面端试试。',
     subtitleLoadFail: '字幕模型下载失败——请检查网络后重试。',
     subtitleFail: '实时字幕已停止——再次点击重新开始。',
+    subtitleSettings: '字幕设置',
+    subLangLabel: '频道语言',
+    subLangAuto: '自动',
+    subOutputLabel: '字幕输出',
+    subOutputSame: '与频道相同',
+    subOutputEn: '翻译成英语',
+    subSizeLabel: '字幕大小',
+    subSizeSmall: '小',
+    subSizeMedium: '中',
+    subSizeLarge: '大',
     vlcLabel: '用 VLC 播放',
     proxyLabel: '通过代理播放',
     nativeFail: '直接播放失败——可以试试 VLC 或其他来源。',
@@ -344,13 +371,22 @@ const I18N = {
     recSegmentMode: 'جارٍ تسجيل المقاطع (TS)…',
     recSegOffset: 'قد يكون تسجيل المقاطع متقدماً بضع ثوانٍ عما تشاهده',
     subtitleLabel: 'ترجمة مباشرة',
-    subtitleLoading: 'جارٍ تنزيل نموذج الترجمة… {pct}٪',
-    subtitleListening: 'جارٍ الاستماع…',
     subtitleNoChannel: 'شغّل قناة أولاً، ثم اضغط «ترجمة مباشرة».',
     subtitleUnsupported: 'الترجمة المباشرة غير مدعومة في هذا المتصفح.',
     subtitleNoAudio: 'صوت هذه القناة غير متاح للترجمة — جرّب قناة أخرى.',
+    subtitleIosUnsupported: 'الترجمة المباشرة غير مدعومة على هذا الآيفون — جرّب أندرويد أو سطح المكتب.',
     subtitleLoadFail: 'تعذّر تنزيل نموذج الترجمة — تحقق من الاتصال واضغط مجدداً.',
     subtitleFail: 'توقفت الترجمة المباشرة — اضغط مجدداً لإعادة البدء.',
+    subtitleSettings: 'إعدادات الترجمة',
+    subLangLabel: 'لغة القناة',
+    subLangAuto: 'تلقائي',
+    subOutputLabel: 'إخراج الترجمة',
+    subOutputSame: 'نفس لغة القناة',
+    subOutputEn: 'ترجمة إلى الإنجليزية',
+    subSizeLabel: 'حجم الترجمة',
+    subSizeSmall: 'صغير',
+    subSizeMedium: 'متوسط',
+    subSizeLarge: 'كبير',
     vlcLabel: 'تشغيل في VLC',
     proxyLabel: 'التشغيل عبر البروكسي',
     nativeFail: 'فشل التشغيل المباشر — جرّب VLC أو مصدرًا آخر.',
@@ -412,13 +448,22 @@ const I18N = {
     recSegmentMode: 'Запись сегментов (TS)…',
     recSegOffset: 'Запись сегментов может на несколько секунд опережать то, что вы видите',
     subtitleLabel: 'Живые субтитры',
-    subtitleLoading: 'Загрузка модели субтитров… {pct}%',
-    subtitleListening: 'Слушаю…',
     subtitleNoChannel: 'Сначала запустите канал, затем нажмите «Живые субтитры».',
     subtitleUnsupported: 'Живые субтитры не поддерживаются в этом браузере.',
     subtitleNoAudio: 'Звук этого канала недоступен для субтитров — попробуйте другой канал.',
+    subtitleIosUnsupported: 'Живые субтитры не поддерживаются на этом iPhone — попробуйте Android или компьютер.',
     subtitleLoadFail: 'Не удалось загрузить модель субтитров — проверьте соединение и нажмите ещё раз.',
     subtitleFail: 'Живые субтитры остановлены — нажмите ещё раз, чтобы начать заново.',
+    subtitleSettings: 'Настройки субтитров',
+    subLangLabel: 'Язык канала',
+    subLangAuto: 'Авто',
+    subOutputLabel: 'Вывод субтитров',
+    subOutputSame: 'Как на канале',
+    subOutputEn: 'Перевод на английский',
+    subSizeLabel: 'Размер субтитров',
+    subSizeSmall: 'Мелкий',
+    subSizeMedium: 'Средний',
+    subSizeLarge: 'Крупный',
     vlcLabel: 'Открыть в VLC',
     proxyLabel: 'Воспроизвести через прокси',
     nativeFail: 'Прямое воспроизведение не удалось — попробуйте VLC или другой источник.',
@@ -496,6 +541,10 @@ const sleepBtn = document.getElementById('sleepBtn');
 const shareBtn = document.getElementById('shareBtn');
 const recBtn = document.getElementById('recBtn');
 const subtitleBtn = document.getElementById('subtitleBtn');
+const subSettingsBtn = document.getElementById('subSettingsBtn');
+const subSettingsPanel = document.getElementById('subSettings');
+const subLangSelect = document.getElementById('subLangSelect');
+const subOutputSelect = document.getElementById('subOutputSelect');
 const vlcBtn = document.getElementById('vlcBtn');
 const embedFrame = document.getElementById('embedFrame');
 const subtitleOverlay = document.getElementById('subtitleOverlay');
@@ -848,6 +897,7 @@ function applyLang(l) {
   if (shareBtn) { shareBtn.textContent = '↗ ' + S('shareLabel'); shareBtn.setAttribute('aria-label', S('shareLabel')); }
   if (recBtn) updateRecBtn();
   updateSubtitleBtn();
+  renderSubtitleSettings();
   if (continueTitleEl) continueTitleEl.textContent = S('continueTitle');
   updateSleepBtn();
   searchEl.placeholder = S('searchPh');
@@ -1412,24 +1462,19 @@ function hideEmbedPlayer() {
 // track — and the user gets an honest message instead of a
 // hanging "listening" state.
 //
-// iOS native HLS + Web Audio (fix attempt 2026-12-12): Reza's
-// iPhone test on a CORS-* US channel hit the silence verdict —
-// the element loads cross-origin WITHOUT CORS mode, so the
-// media-element source outputs exact zeros even though the
-// stream itself sends CORS *. When subtitles are enabled on a
-// CORS-known channel playing through the native path (no hls.js
-// instance), we set video.crossOrigin = 'anonymous' and reload
-// the current stream so it loads in CORS mode; Safari may then
-// feed real audio to the tap. Known no-CORS channels never get
-// crossOrigin (it would break their native playback) — they get
-// the honest message immediately. Toggling subtitles off, any
-// subtitle failure, and the silence verdict all restore
-// crossOrigin = null and reload, so the element returns to its
-// original state; a reload that errors falls back to a plain
-// reload, so enabling subtitles can never kill playback. The
-// hls.js path (Android/desktop) is untouched — it already has
-// data access. Whether iOS actually feeds the tap in CORS mode
-// is unproven until Reza's phone test.
+// Apple devices (2026-12-14, after two failed iPhone retests):
+// WebKit feeds exact-zero PCM to createMediaElementSource —
+// native HLS AND hls.js/ManagedMediaSource both (TV Afghanistan
+// 1 and 24 Hour Free Movies, CORS *, still silent; video itself
+// kept playing). So on Apple the tap is not used at all: the
+// app fetches the channel's own HLS segments directly (lowest
+// variant, CORS-known channels only), demuxes the AAC audio out
+// of the TS, decodes it with decodeAudioData (ADTS first, MP4
+// wrap fallback), and feeds the same Whisper pipeline. The
+// <video> element is never touched — no reload, no audio graph,
+// no pause/blacken risk. Android/desktop keep the tap path.
+// Non-CORS channels get the honest message; segment/decode
+// failure does too, overlay only, video untouched.
 const SUB_WINDOW_S = 8;
 const SUB_OVERLAP_S = 1;
 const SUB_TARGET_RATE = 16000;
@@ -1458,7 +1503,81 @@ let subCaptionTimer = null;
 let subLoadTimer = null;
 let subProgressFiles = new Map();
 let subProgressPct = 0;
-let subCrossOrigin = false; // we set video.crossOrigin for subtitles
+let subForceHls = false; // legacy Apple hls.js force (unused since segment path)
+let subSegTimer = null;
+let subSegGen = 0; // bumped to cancel the segment loop
+let subSegMediaUrl = '';
+let subSegInitBytes = null;
+let subSegSeen = new Set();
+let subSegFailures = 0;
+let subDecodeCtx = null;
+
+// Subtitle settings (2026-12-14, Reza): channel language
+// (auto-detect default — forced 'fa' garbled English channels),
+// output (same language, or Whisper translate-to-English; no
+// free in-browser model translates INTO Persian, so that is
+// not offered), caption size. Persisted; language/output apply
+// to the next audio window, size immediately.
+const SUB_SETTINGS_KEY = 'msat_sub_settings_v1';
+const SUB_LANGS = ['auto', 'fa', 'en', 'ar', 'tr', 'ur', 'ps'];
+const SUB_LANG_NAMES = { fa: 'فارسی', en: 'English', ar: 'العربية', tr: 'Türkçe', ur: 'اردو', ps: 'پښتو / دری' };
+const SUB_SIZES = { small: 14, medium: 17, large: 22 };
+let subSettings = { lang: 'auto', output: 'same', size: 'medium' };
+try {
+  const saved = JSON.parse(localStorage.getItem(SUB_SETTINGS_KEY) || '{}');
+  if (SUB_LANGS.includes(saved.lang)) subSettings.lang = saved.lang;
+  if (saved.output === 'en' || saved.output === 'same') subSettings.output = saved.output;
+  if (SUB_SIZES[saved.size]) subSettings.size = saved.size;
+} catch (e) { /* defaults */ }
+
+function saveSubtitleSettings() {
+  try { localStorage.setItem(SUB_SETTINGS_KEY, JSON.stringify(subSettings)); } catch (e) { /* in-memory */ }
+}
+
+function applySubtitleSettings() {
+  if (subtitleTextEl) subtitleTextEl.style.fontSize = SUB_SIZES[subSettings.size] + 'px';
+  if (subtitleOverlay) {
+    const ltr = subSettings.output === 'en' || subSettings.lang === 'en' || subSettings.lang === 'tr';
+    subtitleOverlay.dir = ltr ? 'ltr' : 'rtl';
+  }
+}
+
+function renderSubtitleSettings() {
+  if (subSettingsBtn) subSettingsBtn.setAttribute('aria-label', S('subtitleSettings'));
+  if (!subSettingsPanel) return;
+  const langLabel = document.getElementById('subLangLabel');
+  const outLabel = document.getElementById('subOutputLabel');
+  const sizeLabel = document.getElementById('subSizeLabel');
+  if (langLabel) langLabel.textContent = S('subLangLabel');
+  if (outLabel) outLabel.textContent = S('subOutputLabel');
+  if (sizeLabel) sizeLabel.textContent = S('subSizeLabel');
+  if (subLangSelect) {
+    subLangSelect.innerHTML = '';
+    SUB_LANGS.forEach((code) => {
+      const opt = document.createElement('option');
+      opt.value = code;
+      opt.textContent = code === 'auto' ? S('subLangAuto') : SUB_LANG_NAMES[code];
+      subLangSelect.appendChild(opt);
+    });
+    subLangSelect.value = subSettings.lang;
+  }
+  if (subOutputSelect) {
+    subOutputSelect.innerHTML = '';
+    [['same', S('subOutputSame')], ['en', S('subOutputEn')]].forEach(([value, text]) => {
+      const opt = document.createElement('option');
+      opt.value = value;
+      opt.textContent = text;
+      subOutputSelect.appendChild(opt);
+    });
+    subOutputSelect.value = subSettings.output;
+  }
+  subSettingsPanel.querySelectorAll('[data-sub-size]').forEach((btn) => {
+    btn.textContent = S('subSize' + btn.dataset.subSize[0].toUpperCase() + btn.dataset.subSize.slice(1));
+    btn.classList.toggle('on', btn.dataset.subSize === subSettings.size);
+    btn.setAttribute('aria-pressed', btn.dataset.subSize === subSettings.size ? 'true' : 'false');
+  });
+  applySubtitleSettings();
+}
 
 function subtitleSupported() {
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -1496,10 +1615,6 @@ function setSubtitleOverlay(text, pct) {
   }
 }
 
-function subtitleLoadingText() {
-  return S('subtitleLoading').replace('{pct}', num(subProgressPct));
-}
-
 function clearSubtitleTimers() {
   if (subCaptionTimer) { clearTimeout(subCaptionTimer); subCaptionTimer = null; }
   if (subLoadTimer) { clearTimeout(subLoadTimer); subLoadTimer = null; }
@@ -1511,61 +1626,9 @@ function resetSubtitleBuffer() {
   subPendingAudio = null;
 }
 
-// Reload the current stream after flipping video.crossOrigin
-// (the attribute only takes effect on load), preserving the
-// playing state. The play() error handler is intercepted for
-// this one load: if the CORS-mode load fails (the stream turns
-// out to lack CORS despite not being a known no-CORS host), fall
-// back to a plain reload and report subtitles unavailable —
-// enabling subtitles must never take playback down with it.
-function reloadSubtitleStream(url) {
-  if (!url) return;
-  // This reload replaces the element's resource, so the active
-  // load must re-arm on its next loadstart/playing: an error queued
-  // by the pre-reload resource must not fail the channel behind
-  // the subtitle fallback's back.
-  if (activeLoad) activeLoad.armed = false;
-  const wasPlaying = !video.paused && !video.ended;
-  const prevOnError = video.onerror;
-  let settled = false;
-  const cleanup = () => {
-    if (video.onerror === onError) video.onerror = prevOnError;
-    if (video.removeEventListener) video.removeEventListener('playing', onPlaying);
-  };
-  const onPlaying = () => { if (!settled) { settled = true; cleanup(); } };
-  const onError = () => {
-    if (settled) return;
-    settled = true;
-    cleanup();
-    // Plain reload, no CORS mode: the original playback path.
-    subCrossOrigin = false;
-    try { video.crossOrigin = null; } catch (e) { /* stub */ }
-    try { video.removeAttribute('crossorigin'); } catch (e) { /* stub */ }
-    try {
-      video.src = url;
-      video.load();
-      if (wasPlaying) { const p = video.play(); if (p && p.catch) p.catch(() => {}); }
-    } catch (e) { /* element gone */ }
-    if (subState === 'loading' || subState === 'on') {
-      failSubtitles('subtitleNoAudio', false, false);
-    }
-  };
-  video.onerror = onError;
-  if (video.addEventListener) video.addEventListener('playing', onPlaying);
-  // Never leave the intercept installed: if neither 'playing'
-  // nor an error arrives (paused stream, slow load), hand the
-  // error handler back to play() after a grace period.
-  setTimeout(() => { if (!settled) { settled = true; cleanup(); } }, 12000);
-  try {
-    video.src = url;
-    video.load();
-    if (wasPlaying) { const p = video.play(); if (p && p.catch) p.catch(() => {}); }
-  } catch (e) { onError(); }
-}
-
 // CORS-known = not a known no-CORS host (or proxied, which
-// re-serves with CORS *). Only those channels may load in CORS
-// mode; a known no-CORS stream would refuse to play at all.
+// re-serves with CORS *). Only those channels can be read by
+// hls.js / the audio tap at all.
 function subtitleCorsKnown() {
   return !!currentChannel && (!isNoCorsUrl(currentChannel.url) || proxyMode);
 }
@@ -1573,36 +1636,53 @@ function subtitleCorsKnown() {
 // Native path = the element itself holds the stream (iOS native
 // HLS, Android native attempt, direct file). With an hls.js
 // instance attached (Android/desktop CORS playback) the tap
-// already gets audio and crossOrigin must not be touched.
+// already gets audio and nothing must change.
 function subtitleNativePath() {
   return !hls && !!(currentStreamUrl || video.src);
 }
 
-function applySubtitleCrossOrigin() {
-  if (subCrossOrigin || !subtitleCorsKnown() || !subtitleNativePath()) return;
-  const url = currentStreamUrl || currentChannel.url;
-  video.crossOrigin = 'anonymous';
-  subCrossOrigin = true;
-  reloadSubtitleStream(url);
+function subtitleHlsJsAvailable() {
+  try { return !!(window.Hls && window.Hls.isSupported()); } catch (e) { return false; }
 }
 
-function clearSubtitleCrossOrigin() {
-  if (!subCrossOrigin) return false;
-  subCrossOrigin = false;
-  try { video.crossOrigin = null; } catch (e) { /* stub */ }
-  try { video.removeAttribute('crossorigin'); } catch (e) { /* stub */ }
+// Apple = segment-fetch audio (tap is silent there, proven on
+// Reza's iPhone twice). Everyone else keeps the tap.
+function subtitleSegmentMode() {
+  return preferNativeHls();
+}
+
+// Reload the current stream through loadStream (which honours
+// subForceHls), preserving the playing state. Used when
+// subtitles switch Apple playback native<->hls.js. If it was
+// playing, loadStream re-plays; if paused, stay paused.
+function reloadSubtitleStream() {
+  const url = currentStreamUrl || (currentChannel && currentChannel.url);
+  if (!url || channelEmbedUrl(currentChannel)) return;
+  const wasPlaying = !video.paused && !video.ended;
+  resetPlayer();
+  loadStream(url, playSeq);
+  if (!wasPlaying) { try { video.pause(); } catch (e) { /* stub */ } }
+}
+
+// Apple native path: force hls.js so the tap gets MSE audio.
+// Returns false when hls.js cannot run here (old iOS) — caller
+// shows the honest message WITHOUT touching playback.
+function applySubtitleHlsForce() {
+  if (subForceHls || !subtitleNativePath() || !preferNativeHls()) return true;
+  if (!subtitleHlsJsAvailable()) return false;
+  subForceHls = true;
+  reloadSubtitleStream();
   return true;
 }
 
-// Return the element to its original (non-CORS-mode) state.
-// reload=false when the caller is about to load/reset the
-// element itself (channel switch, sleep timer, playback
-// failure) — just clearing the attribute is enough there, and
-// reloading would resurrect a stream that should stay stopped.
-function restoreSubtitleCrossOrigin(reload) {
-  if (!clearSubtitleCrossOrigin() || !reload) return;
-  if (channelEmbedUrl(currentChannel)) return;
-  reloadSubtitleStream(currentStreamUrl || (currentChannel && currentChannel.url));
+// Back to native Apple playback. reload=false when the caller is
+// about to load/reset the element itself (channel switch, sleep
+// timer, playback failure) — clearing the flag is enough there,
+// and reloading would resurrect a stream that should stay stopped.
+function restoreSubtitleHlsForce(reload) {
+  if (!subForceHls) return;
+  subForceHls = false;
+  if (reload) reloadSubtitleStream();
 }
 
 function stopSubtitleCapture() {
@@ -1622,16 +1702,20 @@ function failSubtitles(messageKey, terminateWorker, restoreReload = true) {
   subBusy = false;
   clearSubtitleTimers();
   stopSubtitleCapture();
+  stopSubtitleSegments();
   // Subtitles are not running: the element goes back to plain
   // (non-CORS-mode) loading, exactly as before the tap.
-  restoreSubtitleCrossOrigin(restoreReload);
+  restoreSubtitleHlsForce(restoreReload);
   if (terminateWorker && subWorker) {
     try { subWorker.terminate(); } catch (e) { /* already gone */ }
     subWorker = null;
     subWorkerReady = false;
   }
+  // Overlay only — the same text under the player too was the
+  // duplicated error in Reza's screenshot. Status goes back to
+  // the playing channel; the video itself keeps playing.
   setSubtitleOverlay(S(messageKey));
-  setStatus(S(messageKey), true);
+  if (currentChannel) setStatus(S('nowPlaying') + currentChannel.name);
   updateSubtitleBtn();
 }
 
@@ -1642,7 +1726,8 @@ function stopSubtitles(restoreReload = true) {
   subBusy = false;
   clearSubtitleTimers();
   stopSubtitleCapture();
-  restoreSubtitleCrossOrigin(restoreReload);
+  stopSubtitleSegments();
+  restoreSubtitleHlsForce(restoreReload);
   if (wasLoading && subWorker) {
     // Tapping again during the model download cancels it; a
     // later tap starts a fresh worker (browser cache keeps any
@@ -1660,14 +1745,14 @@ function stopSubtitles(restoreReload = true) {
 // loads: captions keep running across channel changes (the
 // audio graph is per-element, not per-channel), but buffered
 // audio and the silence verdict belong to the old channel and
-// must not leak into the new one. The crossOrigin attribute is
+// must not leak into the new one. The hls.js force flag is
 // decided here too, while it can still take effect on the
 // upcoming load with no extra reload: kept/set for a CORS-known
 // channel on the native-first path (Apple/Safari), cleared
-// otherwise — a known no-CORS channel must never load in CORS
-// mode, and it gets the honest message immediately instead of
-// after a silence verdict. (currentChannel is already the new
-// channel when play() calls this.)
+// otherwise — a known no-CORS channel gets the honest message
+// immediately instead of after a silence verdict.
+// (currentChannel is already the new channel when play() calls
+// this.)
 function onSubtitleChannelChange() {
   resetSubtitleBuffer();
   subSilenceSamples = 0;
@@ -1676,18 +1761,19 @@ function onSubtitleChannelChange() {
   subLastAdvanceAt = Date.now();
   if (subState === 'loading' || subState === 'on') {
     if (!subtitleCorsKnown() || channelEmbedUrl(currentChannel)) {
-      clearSubtitleCrossOrigin();
+      // play() is about to load the new channel itself: clear the
+      // force flag, no reload from here.
+      subForceHls = false;
       failSubtitles('subtitleNoAudio', false, false);
       return;
     }
-    if (preferNativeHls()) {
-      video.crossOrigin = 'anonymous';
-      subCrossOrigin = true;
-    } else {
-      clearSubtitleCrossOrigin();
-    }
+    subForceHls = false;
+    // Apple segment path: restart fetching for the new channel
+    // once it is playing; the video load itself is untouched.
+    if (subtitleSegmentMode() && subState === 'on') startSubtitleSegments();
+    else if (subtitleSegmentMode()) stopSubtitleSegments();
   }
-  if (subState === 'on') setSubtitleOverlay(S('subtitleListening'));
+  if (subState === 'on') setSubtitleOverlay(null);
   else if (subState === 'error') {
     subState = 'off';
     setSubtitleOverlay(null);
@@ -1716,7 +1802,8 @@ function handleSubtitleProgress(msg, session) {
     subProgressPct = Math.max(subProgressPct, Math.floor(msg.progress));
   }
   subProgressPct = Math.min(99, subProgressPct);
-  setSubtitleOverlay(subtitleLoadingText(), subProgressPct);
+  // Download progress lives on the CC button only — no text
+  // over the video (Reza, 2026-12-14).
   updateSubtitleBtn();
   armSubtitleLoadTimer(session);
 }
@@ -1726,7 +1813,11 @@ function dispatchSubtitleAudio(audio) {
   subBusy = true;
   const id = ++subJobId;
   try {
-    subWorker.postMessage({ type: 'transcribe', id, audio }, [audio.buffer]);
+    subWorker.postMessage({
+      type: 'transcribe', id, audio,
+      language: subSettings.lang,
+      task: subSettings.output === 'en' ? 'translate' : 'transcribe',
+    }, [audio.buffer]);
   } catch (e) {
     subBusy = false;
     failSubtitles('subtitleFail', true);
@@ -1741,10 +1832,10 @@ function handleSubtitleResult(msg, session) {
     setSubtitleOverlay(text);
     if (subCaptionTimer) clearTimeout(subCaptionTimer);
     subCaptionTimer = setTimeout(() => {
-      if (subState === 'on') setSubtitleOverlay(S('subtitleListening'));
+      if (subState === 'on') setSubtitleOverlay(null);
     }, 12000);
   } else {
-    setSubtitleOverlay(S('subtitleListening'));
+    setSubtitleOverlay(null);
   }
   if (subPendingAudio) {
     const next = subPendingAudio;
@@ -1755,7 +1846,7 @@ function handleSubtitleResult(msg, session) {
 
 function ensureSubtitleWorker(session) {
   if (subWorker) return subWorker;
-  const worker = new Worker('subtitles-worker.js', { type: 'module' });
+  const worker = new Worker('subtitles-worker.js?v=35', { type: 'module' });
   subWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
@@ -1767,8 +1858,9 @@ function ensureSubtitleWorker(session) {
       if (subLoadTimer) { clearTimeout(subLoadTimer); subLoadTimer = null; }
       subState = 'on';
       subProgressPct = 100;
-      connectSubtitleCapture();
-      setSubtitleOverlay(S('subtitleListening'));
+      if (subtitleSegmentMode()) startSubtitleSegments();
+      else connectSubtitleCapture();
+      setSubtitleOverlay(null);
       updateSubtitleBtn();
     } else if (msg.type === 'result') {
       handleSubtitleResult(msg, session);
@@ -1933,9 +2025,10 @@ function subtitleTakeWindow(windowSamples, dropSamples) {
   return win;
 }
 
-function handleSubtitlePcm(chunk) {
-  if (subState !== 'on' || !subAudioCtx || !chunk || !chunk.length) return;
-  const rate = subAudioCtx.sampleRate || 48000;
+function handleSubtitlePcm(chunk, rateOverride, fromSegments) {
+  if (subState !== 'on' || !chunk || !chunk.length) return;
+  if (!fromSegments && !subAudioCtx) return;
+  const rate = rateOverride || (subAudioCtx && subAudioCtx.sampleRate) || 48000;
   let peak = 0;
   for (let i = 0; i < chunk.length; i++) {
     const a = Math.abs(chunk[i]);
@@ -1954,7 +2047,7 @@ function handleSubtitlePcm(chunk) {
   if (peak > 1e-7) {
     subHeardAudio = true;
     subSilenceSamples = 0;
-  } else if (playing && !subHeardAudio) {
+  } else if (!fromSegments && playing && !subHeardAudio) {
     subSilenceSamples += chunk.length;
     if (subSilenceSamples >= SUB_SILENCE_S * rate) {
       failSubtitles('subtitleNoAudio', false);
@@ -1977,6 +2070,316 @@ function handleSubtitlePcm(chunk) {
   }
 }
 
+// --- Segment-fetch audio (Apple) ---
+// Pure parsers first (unit-tested in dom-smoke): master -> lowest
+// variant; media playlist -> segment list with sequence numbers.
+function subtitleResolveUrl(url, base) {
+  try { return new URL(url, base).href; } catch (e) { return url; }
+}
+
+function parseSubtitleMaster(text, baseUrl) {
+  const lines = String(text || '').split(/\r?\n/);
+  let best = null;
+  let bestBw = Infinity;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!line.startsWith('#EXT-X-STREAM-INF')) continue;
+    const m = /BANDWIDTH=(\d+)/.exec(line);
+    const bw = m ? parseInt(m[1], 10) : 0;
+    for (let j = i + 1; j < lines.length; j++) {
+      const uri = lines[j].trim();
+      if (!uri || uri.startsWith('#')) continue;
+      if (bw < bestBw) { bestBw = bw; best = subtitleResolveUrl(uri, baseUrl); }
+      break;
+    }
+  }
+  return best; // null = already a media playlist
+}
+
+function parseSubtitleMedia(text, baseUrl) {
+  const lines = String(text || '').split(/\r?\n/);
+  let seq = 0;
+  let target = 6;
+  let mapUrl = null;
+  let dur = 0;
+  const segments = [];
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (line.startsWith('#EXT-X-MEDIA-SEQUENCE:')) {
+      seq = parseInt(line.slice(22), 10) || 0;
+    } else if (line.startsWith('#EXT-X-TARGETDURATION:')) {
+      target = parseFloat(line.slice(22)) || target;
+    } else if (line.startsWith('#EXT-X-MAP:')) {
+      const m = /URI="([^"]+)"/.exec(line);
+      if (m) mapUrl = subtitleResolveUrl(m[1], baseUrl);
+    } else if (line.startsWith('#EXTINF:')) {
+      dur = parseFloat(line.slice(8)) || 0;
+    } else if (line && !line.startsWith('#')) {
+      segments.push({ seq: seq++, url: subtitleResolveUrl(line, baseUrl), dur });
+      dur = 0;
+    }
+  }
+  return { segments, target, mapUrl };
+}
+
+// Minimal TS audio demux (adapted from rec-mp4.js): returns the
+// concatenated audio PES payloads (ADTS AAC for type 0x0f, MP3
+// frames for 0x03/0x04) or null when there is no usable audio.
+function subtitleDemuxTsAudio(data) {
+  let pmtPid = -1;
+  let audioPid = -1;
+  let audioType = 0;
+  const chunks = [];
+  let cur = null;
+  const flush = () => {
+    if (!cur || !cur.length) { cur = null; return; }
+    let total = 0;
+    for (const c of cur) total += c.length;
+    const body = new Uint8Array(total);
+    let o = 0;
+    for (const c of cur) { body.set(c, o); o += c.length; }
+    cur = null;
+    if (body.length < 9 || body[0] !== 0 || body[1] !== 0 || body[2] !== 1) return;
+    chunks.push(body.subarray(9 + body[8]));
+  };
+  let start = 0;
+  while (start < data.length - 188 && !(data[start] === 0x47 && data[start + 188] === 0x47)) start++;
+  for (let p = start; p + 188 <= data.length; p += 188) {
+    if (data[p] !== 0x47) {
+      let q = p + 1;
+      while (q + 188 <= data.length && !(data[q] === 0x47 && (q + 188 === data.length || data[q + 188] === 0x47))) q++;
+      p = q - 188;
+      continue;
+    }
+    const pusi = (data[p + 1] & 0x40) !== 0;
+    const pid = ((data[p + 1] & 0x1f) << 8) | data[p + 2];
+    const afc = (data[p + 3] >> 4) & 3;
+    if ((data[p + 3] & 0xc0) !== 0) return null; // scrambled
+    let off = p + 4;
+    if (afc === 2) continue;
+    if (afc === 3) off += 1 + data[p + 4];
+    if (off >= p + 188) continue;
+    if (pid === 0) {
+      if (pusi) off += 1 + data[off];
+      const secLen = ((data[off + 1] & 0x0f) << 8) | data[off + 2];
+      const end = Math.min(off + 3 + secLen - 4, p + 188);
+      for (let i = off + 8; i + 4 <= end; i += 4) {
+        const prog = (data[i] << 8) | data[i + 1];
+        if (prog !== 0) { pmtPid = ((data[i + 2] & 0x1f) << 8) | data[i + 3]; break; }
+      }
+      continue;
+    }
+    if (pid === pmtPid) {
+      if (pusi) off += 1 + data[off];
+      const secLen = ((data[off + 1] & 0x0f) << 8) | data[off + 2];
+      const end = Math.min(off + 3 + secLen - 4, p + 188);
+      const progInfoLen = ((data[off + 10] & 0x0f) << 8) | data[off + 11];
+      for (let i = off + 12 + progInfoLen; i + 5 <= end;) {
+        const type = data[i];
+        const epid = ((data[i + 1] & 0x1f) << 8) | data[i + 2];
+        const esLen = ((data[i + 3] & 0x0f) << 8) | data[i + 4];
+        if (audioPid < 0 && (type === 0x0f || type === 0x03 || type === 0x04)) {
+          audioPid = epid; audioType = type;
+        }
+        i += 5 + esLen;
+      }
+      continue;
+    }
+    if (pid !== audioPid) continue;
+    if (pusi) { flush(); cur = []; }
+    if (cur) cur.push(data.subarray(off, p + 188));
+  }
+  flush();
+  if (audioPid < 0 || !chunks.length) return null;
+  let total = 0;
+  for (const c of chunks) total += c.length;
+  if (!total) return null;
+  const bytes = new Uint8Array(total);
+  let o = 0;
+  for (const c of chunks) { bytes.set(c, o); o += c.length; }
+  return { audioType, bytes };
+}
+
+const SUB_AAC_RATES = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350];
+
+// Wrap raw ADTS AAC frames into an audio-only MP4 (vendored
+// mp4-muxer) — Safari's decodeAudioData definitely accepts MP4
+// AAC even where raw ADTS is refused.
+function subtitleWrapAacMp4(adts) {
+  try {
+    if (!window.Mp4Muxer) return null;
+    const frames = [];
+    let rate = 0;
+    let ch = 2;
+    let obj = 2;
+    let i = 0;
+    while (i + 7 <= adts.length) {
+      if (adts[i] !== 0xff || (adts[i + 1] & 0xf6) !== 0xf0) { i++; continue; }
+      const prot = adts[i + 1] & 1;
+      const o = ((adts[i + 2] >> 6) & 3) + 1;
+      const fi = (adts[i + 2] >> 2) & 0x0f;
+      const c = ((adts[i + 2] & 1) << 2) | (adts[i + 3] >> 6);
+      const len = ((adts[i + 3] & 3) << 11) | (adts[i + 4] << 3) | (adts[i + 5] >> 5);
+      const hl = prot ? 7 : 9;
+      if (len < hl || fi >= SUB_AAC_RATES.length || i + len > adts.length) { i++; continue; }
+      if (!rate) { rate = SUB_AAC_RATES[fi]; ch = c || 2; obj = o; }
+      frames.push(adts.slice(i + hl, i + len));
+      i += len;
+    }
+    if (!frames.length || !rate) return null;
+    const target = new window.Mp4Muxer.ArrayBufferTarget();
+    const muxer = new window.Mp4Muxer.Muxer({
+      target,
+      audio: { codec: 'aac', numberOfChannels: ch, sampleRate: rate },
+      fastStart: 'in-memory',
+      firstTimestampBehavior: 'offset',
+    });
+    const ri = SUB_AAC_RATES.indexOf(rate);
+    const asc = new Uint8Array([(obj << 3) | (ri >> 1), ((ri & 1) << 7) | (ch << 3)]);
+    const meta = { decoderConfig: { codec: 'mp4a.40.' + obj, numberOfChannels: ch, sampleRate: rate, description: asc } };
+    const durUs = Math.round(1024 * 1e6 / rate);
+    frames.forEach((f, idx) => {
+      muxer.addAudioChunkRaw(f, 'key', idx * durUs, durUs, idx === 0 ? meta : undefined);
+    });
+    muxer.finalize();
+    return new Uint8Array(target.buffer);
+  } catch (e) {
+    return null;
+  }
+}
+
+function subtitleDecodeAudio(bytes) {
+  // Promise + legacy callback forms (old Safari).
+  return new Promise((resolve, reject) => {
+    if (!subDecodeCtx || typeof subDecodeCtx.decodeAudioData !== 'function') {
+      reject(new Error('decodeAudioData unavailable'));
+      return;
+    }
+    const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    let settled = false;
+    const ok = (b) => { if (!settled) { settled = true; resolve(b); } };
+    const bad = (e) => { if (!settled) { settled = true; reject(e || new Error('decode failed')); } };
+    try {
+      const r = subDecodeCtx.decodeAudioData(buf, ok, bad);
+      if (r && typeof r.then === 'function') r.then(ok, bad);
+    } catch (e) { bad(e); }
+  });
+}
+
+async function subtitleSegmentToPcm(segBytes, isFmp4) {
+  let audioBuf = null;
+  if (isFmp4) {
+    const parts = subSegInitBytes ? [subSegInitBytes, segBytes] : [segBytes];
+    let total = 0;
+    for (const p of parts) total += p.length;
+    const joined = new Uint8Array(total);
+    let o = 0;
+    for (const p of parts) { joined.set(p, o); o += p.length; }
+    audioBuf = await subtitleDecodeAudio(joined);
+  } else {
+    const demuxed = subtitleDemuxTsAudio(segBytes);
+    if (!demuxed) throw new Error('no usable audio in segment');
+    try {
+      audioBuf = await subtitleDecodeAudio(demuxed.bytes);
+    } catch (e) {
+      const mp4 = demuxed.audioType === 0x0f ? subtitleWrapAacMp4(demuxed.bytes) : null;
+      if (!mp4) throw e;
+      audioBuf = await subtitleDecodeAudio(mp4);
+    }
+  }
+  const channels = audioBuf.numberOfChannels || 1;
+  const frames = audioBuf.length;
+  const mono = new Float32Array(frames);
+  for (let ch = 0; ch < channels; ch++) {
+    const data = audioBuf.getChannelData(ch);
+    for (let i = 0; i < frames; i++) mono[i] += data[i] / channels;
+  }
+  return { pcm: mono, rate: audioBuf.sampleRate || 48000 };
+}
+
+function stopSubtitleSegments() {
+  subSegGen++;
+  if (subSegTimer) { clearTimeout(subSegTimer); subSegTimer = null; }
+  subSegMediaUrl = '';
+  subSegInitBytes = null;
+  subSegSeen = new Set();
+  subSegFailures = 0;
+}
+
+async function subtitleFetchBytes(url) {
+  const res = await fetch(url, { cache: 'no-store' });
+  if (!res || !res.ok) throw new Error('fetch failed ' + (res && res.status));
+  return new Uint8Array(await res.arrayBuffer());
+}
+
+async function subtitleFetchText(url) {
+  const res = await fetch(url, { cache: 'no-store' });
+  if (!res || !res.ok) throw new Error('fetch failed ' + (res && res.status));
+  return res.text();
+}
+
+// Poll the media playlist, download each new segment once,
+// decode its audio, feed the shared window pipeline. Any
+// repeated failure = honest message, video untouched.
+async function subtitleSegmentLoop(gen) {
+  const alive = () => gen === subSegGen && subState === 'on';
+  try {
+    if (!subSegMediaUrl) {
+      const masterUrl = proxyMode ? proxiedUrl(currentChannel.url) : currentChannel.url;
+      const text = await subtitleFetchText(masterUrl);
+      if (!alive()) return;
+      subSegMediaUrl = parseSubtitleMaster(text, masterUrl) || masterUrl;
+    }
+    const mediaText = await subtitleFetchText(subSegMediaUrl);
+    if (!alive()) return;
+    const media = parseSubtitleMedia(mediaText, subSegMediaUrl);
+    if (!media.segments.length) throw new Error('empty media playlist');
+    if (media.mapUrl && !subSegInitBytes) {
+      subSegInitBytes = await subtitleFetchBytes(media.mapUrl);
+      if (!alive()) return;
+    }
+    // First poll: start near the live edge (last two segments)
+    // so captions begin quickly without a data burst.
+    if (!subSegSeen.size && media.segments.length > 2) {
+      for (const s of media.segments.slice(0, -2)) subSegSeen.add(s.seq);
+    }
+    for (const seg of media.segments) {
+      if (!alive()) return;
+      if (subSegSeen.has(seg.seq)) continue;
+      subSegSeen.add(seg.seq);
+      const bytes = await subtitleFetchBytes(seg.url);
+      if (!alive()) return;
+      const { pcm, rate } = await subtitleSegmentToPcm(bytes, !!media.mapUrl);
+      if (!alive()) return;
+      subSegFailures = 0;
+      handleSubtitlePcm(pcm, rate, true);
+    }
+    // Keep the seen-set bounded on long sessions.
+    if (subSegSeen.size > 200) {
+      const keep = media.segments.map((s) => s.seq);
+      subSegSeen = new Set(keep);
+    }
+    const delay = Math.max(2000, Math.min(5000, (media.target || 6) * 500));
+    subSegTimer = setTimeout(() => { subtitleSegmentLoop(gen); }, delay);
+  } catch (e) {
+    if (!alive()) return;
+    subSegFailures++;
+    subSegMediaUrl = ''; // re-resolve variant next try
+    if (subSegFailures >= 3) {
+      failSubtitles('subtitleNoAudio', false, false);
+      return;
+    }
+    subSegTimer = setTimeout(() => { subtitleSegmentLoop(gen); }, 3000);
+  }
+}
+
+function startSubtitleSegments() {
+  stopSubtitleSegments();
+  resetSubtitleBuffer();
+  const gen = subSegGen;
+  subtitleSegmentLoop(gen);
+}
+
 async function toggleSubtitles() {
   if (subState === 'loading' || subState === 'on') {
     stopSubtitles();
@@ -1990,8 +2393,8 @@ async function toggleSubtitles() {
     failSubtitles('subtitleUnsupported', false);
     return;
   }
-  // Known no-CORS channel: the tap can never get audio, and
-  // crossOrigin would break native playback — honest message
+  // Known no-CORS channel: the tap can never get audio —
+  // honest message
   // immediately, no model download, no silence wait. (The
   // button is hidden for these channels; this is the guard for
   // every other path that lands here.)
@@ -2003,30 +2406,33 @@ async function toggleSubtitles() {
   subState = 'loading';
   subProgressPct = subWorkerReady ? 100 : 0;
   subProgressFiles = new Map();
-  setSubtitleOverlay(subWorkerReady ? S('subtitleListening') : subtitleLoadingText(),
-    subWorkerReady ? null : 0);
+  setSubtitleOverlay(null);
   updateSubtitleBtn();
-  // iOS native HLS: reload the stream in CORS mode so the Web
-  // Audio tap may receive real audio instead of exact zeros.
-  // No-op on the hls.js path. The reload blip overlaps the
-  // model download; a failed CORS load falls back to plain
-  // playback inside reloadSubtitleStream().
-  applySubtitleCrossOrigin();
   if (session !== subSession || subState !== 'loading') return;
   try {
-    // Create/resume the audio graph inside the tap gesture so the
-    // context is allowed to run; the capture tap itself connects
-    // only once the model is ready.
-    await ensureSubtitleAudio();
+    if (subtitleSegmentMode()) {
+      // Apple: segment-fetch path. Only a decode context is
+      // created inside the gesture; the video element and its
+      // playback are never touched.
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!subDecodeCtx) subDecodeCtx = new AC();
+      try { await subDecodeCtx.resume(); } catch (e) { /* decode may still work */ }
+    } else {
+      // Create/resume the audio graph inside the tap gesture so
+      // the context is allowed to run; the capture tap itself
+      // connects only once the model is ready.
+      await ensureSubtitleAudio();
+    }
     if (session !== subSession || subState !== 'loading') return;
-    if (subAudioCtx && subAudioCtx.state && subAudioCtx.state !== 'running') {
+    if (!subtitleSegmentMode() && subAudioCtx && subAudioCtx.state && subAudioCtx.state !== 'running') {
       try { await subAudioCtx.resume(); } catch (e) { /* fall through */ }
     }
     if (session !== subSession || subState !== 'loading') return;
     if (subWorkerReady && subWorker) {
       subState = 'on';
-      connectSubtitleCapture();
-      setSubtitleOverlay(S('subtitleListening'));
+      if (subtitleSegmentMode()) startSubtitleSegments();
+      else connectSubtitleCapture();
+      setSubtitleOverlay(null);
       updateSubtitleBtn();
       return;
     }
@@ -2038,6 +2444,37 @@ async function toggleSubtitles() {
   }
 }
 if (subtitleBtn) subtitleBtn.addEventListener('click', () => { toggleSubtitles(); });
+if (subSettingsBtn && subSettingsPanel) {
+  subSettingsBtn.addEventListener('click', () => {
+    subSettingsPanel.hidden = !subSettingsPanel.hidden;
+    subSettingsBtn.setAttribute('aria-expanded', subSettingsPanel.hidden ? 'false' : 'true');
+    if (!subSettingsPanel.hidden) renderSubtitleSettings();
+  });
+}
+if (subLangSelect) subLangSelect.addEventListener('change', () => {
+  if (SUB_LANGS.includes(subLangSelect.value)) {
+    subSettings.lang = subLangSelect.value;
+    saveSubtitleSettings();
+    applySubtitleSettings();
+  }
+});
+if (subOutputSelect) subOutputSelect.addEventListener('change', () => {
+  subSettings.output = subOutputSelect.value === 'en' ? 'en' : 'same';
+  saveSubtitleSettings();
+  applySubtitleSettings();
+});
+if (subSettingsPanel) {
+  subSettingsPanel.querySelectorAll('[data-sub-size]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (SUB_SIZES[btn.dataset.subSize]) {
+        subSettings.size = btn.dataset.subSize;
+        saveSubtitleSettings();
+        renderSubtitleSettings();
+      }
+    });
+  });
+}
+renderSubtitleSettings();
 // Once the media-element source exists, the audible channel audio
 // flows through this context even with subtitles off. If the OS
 // suspends it (call, backgrounding), resume on playback so the
@@ -3626,8 +4063,8 @@ function loadStream(url, seq) {
   // ERROR handler below falls back to native playback once.
   const nativeOk = isHls && !!video.canPlayType('application/vnd.apple.mpegurl');
   const hlsJsOk = isHls && window.Hls && window.Hls.isSupported();
-  const useNativeAttempt = noCors && nativeOk && !preferNativeHls();
-  const useNative = !useNativeAttempt && nativeOk && (!hlsJsOk || preferNativeHls());
+  const useNativeAttempt = noCors && nativeOk && !preferNativeHls() && !subForceHls;
+  const useNative = !useNativeAttempt && nativeOk && (!hlsJsOk || (preferNativeHls() && !subForceHls));
   const useHls = !useNativeAttempt && !useNative && hlsJsOk;
   // Token + handlers first, resource second: a stale error queued
   // by the previous channel can then be told apart from this
@@ -3660,6 +4097,15 @@ function loadStream(url, seq) {
     });
     hls.on(window.Hls.Events.ERROR, (_e, data) => {
       if (data.fatal && isActiveLoad(load)) {
+        // Subtitles forced hls.js on Apple and it died: subtitles
+        // fail honestly and native playback is restored (one
+        // reload inside failSubtitles) — video keeps playing.
+        if (subForceHls && (subState === 'loading' || subState === 'on')) {
+          try { inst.destroy(); } catch (e) { /* already dead */ }
+          if (hls === inst) hls = null;
+          failSubtitles('subtitleNoAudio', false);
+          return;
+        }
         // hls.js could not load it (typically a stream without CORS)
         // but the browser can play HLS natively: try that once.
         if (nativeOk && !inst._nativeTried && (!data.type || data.type === window.Hls.ErrorTypes.NETWORK_ERROR)) {
@@ -3748,6 +4194,8 @@ function play(c, keepTried) {
   if (vlcBtn) vlcBtn.hidden = !noCors || proxyMode || isEmbed;
   if (recBtn) recBtn.hidden = !dataAccess || isEmbed;
   if (subtitleBtn) subtitleBtn.hidden = !dataAccess || isEmbed;
+  if (subSettingsBtn) subSettingsBtn.hidden = !dataAccess || isEmbed;
+  if ((!dataAccess || isEmbed) && subSettingsPanel) subSettingsPanel.hidden = true;
   if (pipBtn) pipBtn.hidden = !PIP_SUPPORTED || isEmbed;
   if (audioBtn) audioBtn.hidden = isEmbed;
   pushHistory(c);
