@@ -31,7 +31,7 @@ function makeEl(tag = 'div') {
     style: {},
     dataset: {},
     classList: { add() {}, remove() {}, toggle() {} },
-    textContent: '',
+    _text: '',
     value: '',
     hidden: false,
     src: '',
@@ -52,12 +52,34 @@ function makeEl(tag = 'div') {
     pause() {},
     play() { return Promise.resolve(); },
     scrollIntoView() {},
+    querySelector(sel) {
+      if (sel === '.btn-label') {
+        if (!this._label) this._label = makeEl('span');
+        return this._label;
+      }
+      return null;
+    },
+    querySelectorAll(sel) {
+      if (sel === '[data-sub-size]') {
+        if (!this._sizeBtns) {
+          this._sizeBtns = ['small', 'medium', 'large'].map((v) => {
+            const b = makeEl('button'); b.dataset.subSize = v; return b;
+          });
+        }
+        return this._sizeBtns;
+      }
+      return [];
+    },
     // Native-HLS capable (Android Chrome / recent desktop Chrome /
     // iOS): no-CORS rows are VISIBLE and attempted natively, so the
     // fas count is the full 470. Sections below flip this per case.
     canPlayType(t) { return String(t).includes('mpegurl') ? 'maybe' : ''; },
     requestFullscreen() { return Promise.resolve(); },
   };
+  Object.defineProperty(el, 'textContent', {
+    get() { return el._text + (el._label ? el._label.textContent : ''); },
+    set(v) { el._text = String(v); },
+  });
   Object.defineProperty(el, 'innerHTML', {
     get() { return el._innerHTML; },
     set(v) { el._innerHTML = v; el.children = []; },
@@ -365,7 +387,7 @@ sandbox.fetch = realFetch;
 check('history: play recorded to localStorage', (store.get('msat_history_v1') || '').includes('جم') || (store.get('msat_history_v1') || '').length > 10);
 check('history: continue row rendered', getEl('continueSection').hidden === false && getEl('continueRow').children.length > 0);
 check('sleep: cycle arms 15 min', (ev('cycleSleep()'), ev('sleepEndsAt') > Date.now()));
-check('sleep: button shows remaining', /⏰ \d+:\d{2}/.test(getEl('sleepBtn').textContent), getEl('sleepBtn').textContent);
+check('sleep: button shows remaining', /^\d+:\d{2}$/.test(getEl('sleepBtn').querySelector('.btn-label').textContent), getEl('sleepBtn').querySelector('.btn-label').textContent);
 ev('clearSleep()');
 check('sleep: cleared back to off', ev('sleepEndsAt') === 0);
 check('share: deep link round-trips', (() => {
@@ -558,16 +580,16 @@ await ev('toggleSubtitles()');
 const subWorker = FakeSubtitleWorker.instances[0];
 const subCtx = FakeAudioContext.instances[0];
 check('subtitles: tap creates module worker + load message',
-  !!subWorker && subWorker.url === 'subtitles-worker.js' && subWorker.opts.type === 'module'
+  !!subWorker && subWorker.url.startsWith('subtitles-worker.js?v=') && subWorker.opts.type === 'module'
   && subWorker.messages.some((m) => m.type === 'load') && ev('subState') === 'loading');
 check('subtitles: Apple segment mode — video untouched, no tap/hls force',
   ev('subtitleSegmentMode()') === true && ev('subForceHls') === false
   && FakeHls.instances.length === 0 && videoEl.src === sandbox.__subch.url
   && !!subCtx && subCtx.sourceCount === 0 && ev('subCaptureConnected') === false);
 subWorker.onmessage({ data: { type: 'progress', file: 'onnx/encoder_model_quantized.onnx', loaded: 50, total: 100 } });
-check('subtitles: download progress shown (overlay + bar + button)',
-  ev('subProgressPct') === 50 && getEl('subtitleText').textContent.includes('۵۰')
-  && getEl('subtitleProgressBar').style.width === '50%'
+check('subtitles: download progress on button only, nothing over video',
+  ev('subProgressPct') === 50 && getEl('subtitleOverlay').hidden === true
+  && getEl('subtitleText').textContent === ''
   && getEl('subtitleBtn').textContent.includes('۵۰'),
   getEl('subtitleText').textContent + ' / ' + getEl('subtitleBtn').textContent);
 subWorker.onmessage({ data: { type: 'ready' } });
@@ -577,12 +599,23 @@ check('subtitles: ready starts segment fetch (lowest variant, live edge)',
   && __fetched.some((u) => u.endsWith('/s11.ts'))
   && __fetched.some((u) => u.endsWith('/s12.ts'))
   && !__fetched.some((u) => u.endsWith('/s10.ts'))
-  && getEl('subtitleText').textContent.includes('گوش دادن'),
+  && getEl('subtitleOverlay').hidden === true
+  && !getEl('subtitleText').textContent.includes('گوش دادن'),
   __fetched.join(','));
 const transcribeMsg = subWorker.messages.find((m) => m.type === 'transcribe');
 check('subtitles: segment PCM window downsampled to 16kHz for worker',
   !!transcribeMsg && transcribeMsg.audio.length === 128000 && ev('subBusy') === true
+  && transcribeMsg.language === 'auto' && transcribeMsg.task === 'transcribe'
   && subCtx.decoded.length === 2 && subCtx.decoded[0][0] === 0xff);
+// Settings (2026-12-14): persist + apply; Iran Intl CORS channel
+// shows record/CC/gear.
+ev("subSettings.lang = 'en'; subSettings.output = 'en'; subSettings.size = 'large'; saveSubtitleSettings(); renderSubtitleSettings();");
+check('subtitles: settings persisted to localStorage + size applied',
+  JSON.parse(store.get('msat_sub_settings_v1')).lang === 'en'
+  && JSON.parse(store.get('msat_sub_settings_v1')).output === 'en'
+  && getEl('subtitleText').style.fontSize === '22px'
+  && getEl('subtitleOverlay').dir === 'ltr');
+ev("subSettings.lang = 'auto'; subSettings.output = 'same'; subSettings.size = 'medium'; saveSubtitleSettings(); renderSubtitleSettings();");
 check('subtitles: downsample unit (48k -> 16k)',
   ev('subtitleDownsample(new Float32Array(48000).fill(0.1), 48000).length') === 16000);
 subWorker.onmessage({ data: { type: 'result', id: transcribeMsg.id, text: 'این یک زیرنویس آزمایشی است', ms: 10 } });
@@ -595,6 +628,23 @@ check('subtitles: toggle off stops segments, video untouched',
   ev('subState') === 'off' && ev('subSegTimer') === null
   && videoEl.src === sandbox.__subch.url
   && subWorker.terminated === false && getEl('subtitleOverlay').hidden === true);
+sandbox.__iranIntl = { id: 'fas|https://d234zyvf3b6a4t.cloudfront.net/out/v1/abe3211a88b84dafa7a48b8fb2678895/index.m3u8', feed: 'fas', name: 'ایران اینترنشنال', url: 'https://d234zyvf3b6a4t.cloudfront.net/out/v1/abe3211a88b84dafa7a48b8fb2678895/index.m3u8', logo: '', group: 'اخبار', tvgId: null };
+ev('play(__iranIntl)');
+check('subtitles: Iran International shows record + CC + gear buttons',
+  getEl('recBtn').hidden === false && getEl('subtitleBtn').hidden === false
+  && getEl('subSettingsBtn').hidden === false && getEl('vlcBtn').hidden === true);
+// Gear tap toggles the settings panel; selects update settings.
+getEl('subSettings').hidden = true;
+(getEl('subSettingsBtn')._listeners.click || []).forEach((fn) => fn());
+check('subtitles: gear tap opens settings panel', getEl('subSettings').hidden === false);
+getEl('subLangSelect').value = 'en';
+(getEl('subLangSelect')._listeners.change || []).forEach((fn) => fn());
+check('subtitles: language select applies + persists',
+  ev('subSettings.lang') === 'en'
+  && JSON.parse(store.get('msat_sub_settings_v1')).lang === 'en');
+ev("subSettings.lang = 'auto'; saveSubtitleSettings(); renderSubtitleSettings();");
+(getEl('subSettingsBtn')._listeners.click || []).forEach((fn) => fn());
+check('subtitles: gear tap again closes settings panel', getEl('subSettings').hidden === true);
 // Known no-CORS channel: immediate honest message, no fetch.
 sandbox.__nocorsCh = { id: 'fas|https://cp12.adabmedia.com/hls/live1/stream.m3u8', feed: 'fas', name: 'جم سریس (سرور ایران)', url: 'https://cp12.adabmedia.com/hls/live1/stream.m3u8', logo: '', group: '', tvgId: null };
 ev('currentChannel = __nocorsCh; currentStreamUrl = __nocorsCh.url');

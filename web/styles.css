@@ -115,6 +115,10 @@ video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 14px
 .video-wrap.fs-fallback { position: fixed; inset: 0; z-index: 9999; background: #000; }
 .video-wrap.fs-fallback video { width: 100%; height: 100%; aspect-ratio: auto; object-fit: contain; border-radius: 0; }
 .video-wrap.fs-fallback .fs-btn { top: 12px; inset-inline-end: 12px; }
+.fs-btn .btn-icon { width: 19px; height: 19px; }
+.fs-btn .fs-collapse { display: none; }
+.fs-btn.is-fullscreen .fs-collapse { display: block; }
+.fs-btn.is-fullscreen .fs-expand { display: none; }
 .idle-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #000; border-radius: 14px; pointer-events: none; }
 .big-play { width: 72px; height: 72px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent2)); display: flex; align-items: center; justify-content: center; }
 .big-play svg { width: 32px; height: 32px; fill: #fff; margin-inline-start: 5px; }
@@ -123,17 +127,29 @@ video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 14px
 .np-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .np-name { font-family: 'SiteHeadings', 'SiteBody', Vazirmatn, sans-serif; font-weight: 800; font-size: 16px; }
 .np-group { font-size: 12px; color: var(--muted); background: var(--surface2); border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px; }
-/* Player control bar: the tool buttons in two justified rows.
-   flex-grow makes every row stretch edge to edge with equal-width
-   pills, so the bar stays tidy whatever the label lengths are.
-   flex-basis 22% caps a row at 4 buttons: 4 + 4 with everything
-   visible, 4 + 3 / 4 + 2 when quality and/or PiP hide
-   (single-rendition stream / unsupported) — rows always
-   re-justify, never a lone stretched button. The 9th button (VLC)
-   only shows for no-CORS channels, where record + subtitles hide
-   instead, so the visible count never exceeds 8. */
+/* Player control bar: icon-only buttons in two justified rows
+   of 5 (see below). VLC only shows for no-CORS channels, where
+   record + subtitles hide instead, so rows stay balanced. */
 .np-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.np-tools > button { flex: 1 1 22%; min-width: 0; height: 36px; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Icon-only tool buttons (2026-12-14): 5 per row, two justified
+   rows, 44px tap targets, icon centered. Functional values are
+   tiny corner badges; only the record timer is inline text, and
+   only while recording. */
+.np-tools > button { flex: 1 1 16%; min-width: 0; height: 44px; padding: 0 4px; position: relative; }
+.np-tools > button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.btn-icon { width: 20px; height: 20px; flex: 0 0 auto; }
+.btn-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btn-label:empty { display: none; }
+.btn-badge { position: absolute; top: -5px; inset-inline-end: -2px; background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; font-size: 9px; font-weight: 800; line-height: 1; padding: 3px 5px; border-radius: 999px; direction: ltr; unicode-bidi: isolate; pointer-events: none; }
+.btn-badge[hidden] { display: none; }
+/* Quality value flash over the video (button itself is icon-only). */
+.quality-toast { position: absolute; left: 50%; bottom: 52px; transform: translateX(-50%); z-index: 3; background: rgba(0,0,0,.78); color: #fff; font-size: 15px; font-weight: 800; padding: 5px 16px; border-radius: 999px; pointer-events: none; }
+.quality-toast[hidden] { display: none; }
+.icon-btn .btn-icon { width: 20px; height: 20px; }
+.icon-btn.fav .btn-icon { fill: currentColor; }
+.rec-btn .rec-dot { fill: var(--accent); stroke: none; }
+.rec-btn.rec-on .rec-dot { fill: #fff; }
+.vlc-btn .play-tri { fill: currentColor; }
 @media (min-width: 760px) {
   /* Wider screens fit all 8 in a single justified row. */
   .np-tools > button { flex: 1 1 auto; }
@@ -145,17 +161,8 @@ video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 14px
 .subtitle-text { max-width: 100%; background: rgba(0,0,0,.78); color: #fff; font-size: 17px; font-weight: 700; line-height: 1.7; text-align: center; padding: 4px 12px; border-radius: 10px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .subtitle-progress { width: min(240px, 70%); height: 5px; border-radius: 999px; background: rgba(255,255,255,.25); overflow: hidden; }
 .subtitle-progress i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 999px; transition: width .3s ease; }
-.subtitle-btn { font-size: 12px; }
-/* Subtitle settings gear + panel (2026-12-14). Gear is a narrow
-   pill beside CC; when visible the tool rows go 5+4. */
-.np-tools > .sub-gear-btn { flex: 0 0 40px; min-width: 40px; font-size: 16px; padding: 0; }
-.np-tools:has(> .sub-gear-btn:not([hidden])) > button { flex-basis: 18%; font-size: 12px; padding: 0 2px; }
-.np-tools:has(> .sub-gear-btn:not([hidden])) > .sub-gear-btn { flex-basis: 40px; font-size: 16px; }
-/* Live translate (fork): a 9th labelled pill beside CC. With the
-   gear that is 10 pills -> rows 5+5 at the 18% basis above; the
-   CC and translate labels drop their padding so they truncate
-   last. Hidden together with CC (no-CORS / embed channels). */
-.np-tools > .subtitle-btn { padding: 0 2px; }
+/* Subtitle settings panel (2026-12-14); gear is a normal icon-only
+   tool button beside the captions button. */
 .np-tools > .translate-btn.on, .np-tools > .subtitle-btn.on { font-weight: 800; }
 .sub-settings { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--border, rgba(255,255,255,.14)); border-radius: 14px; display: flex; flex-direction: column; gap: 10px; }
 .sub-settings[hidden] { display: none; }
@@ -168,7 +175,7 @@ video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 14px
 .icon-btn.fav { color: var(--accent); }
 /* Quality selector pill. It only appears for multi-bitrate streams
    (see updateQualityBtn); single-bitrate streams hide it. */
-.quality-btn { background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 999px; min-width: 52px; height: 36px; padding: 0 10px; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.quality-btn { background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 999px; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .report-btn { display: block; margin-top: 6px; padding: 2px 0; background: none; border: none; color: var(--muted); font-family: inherit; font-size: 12px; cursor: pointer; text-decoration: underline; }
 .fail-actions { display: flex; gap: 8px; margin: 8px 2px 0; }
 .fail-btn { flex: 1 1 0; min-width: 0; background: var(--surface); border: 1px solid var(--border); color: var(--text); font-family: inherit; font-size: 13px; padding: 8px 10px; border-radius: 10px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -231,7 +238,7 @@ video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 14px
 /* While recording the label grows ("● 04:32 · 12.4 MB"): claim a
    bigger share of the justified row and drop a font size so the
    timer stays readable inside its pill. */
-.rec-btn.rec-on { flex-grow: 1.5; font-size: 12px; background: linear-gradient(135deg, var(--accent), var(--accent2)); border-color: transparent; font-weight: 700; animation: rec-pulse 1.2s ease-in-out infinite; }
+.rec-btn.rec-on { flex-grow: 2.4; font-size: 12px; background: linear-gradient(135deg, var(--accent), var(--accent2)); border-color: transparent; font-weight: 700; animation: rec-pulse 1.2s ease-in-out infinite; }
 @keyframes rec-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 0, 0, .55); } 50% { box-shadow: 0 0 0 6px rgba(255, 0, 0, 0); } }
 @media (prefers-reduced-motion: reduce) { .rec-btn.rec-on { animation: none; } }
 /* Audio-only / radio overlay: logo + name + equalizer bars over the

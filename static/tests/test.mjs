@@ -530,7 +530,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to os-v36-live-translate', swSrc.includes("CACHE = 'os-v36-live-translate'"));
+  check('PWA: sw cache bumped to os-v38-icons', swSrc.includes("CACHE = 'os-v38-icons'"));
   // Asset version tokens must match the SW cache version, so a fresh
   // index.html never loads stale cached app.js/styles.css (dead gear
   // button, 2026-12-14). Bump both together on every release.
@@ -539,6 +539,18 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   check('PWA: asset ?v= tokens match sw cache version',
     !!swVer && ['app.js', 'styles.css', 'data.js'].every((f) => idxHtml34.includes(f + '?v=' + swVer))
     && appSrc.includes('subtitles-worker.js?v=' + swVer));
+  // Player tool buttons: inline SVG icons, no emoji (2026-12-14).
+  const tvIdxHtml = readFileSync(join(STATIC, 'tv', 'index.html'), 'utf-8');
+  const tvAppSrcIcons = readFileSync(join(STATIC, 'tv', 'app.js'), 'utf-8');
+  const toolBtnIds = ['favBtn', 'qualityBtn', 'sleepBtn', 'pipBtn', 'audioBtn', 'shareBtn', 'recBtn', 'subtitleBtn', 'subSettingsBtn', 'vlcBtn', 'fsBtn'];
+  check('icons: every player tool button carries an inline SVG icon',
+    toolBtnIds.every((id) => new RegExp('id="' + id + '"[^>]*><svg class="btn-icon[ "]').test(idxHtml34))
+    && ['favBtn', 'qualityBtn', 'sleepBtn', 'exitBtn', 'fullscreenBtn'].every(
+      (id) => new RegExp('id="' + id + '"[^>]*><svg class="btn-icon[ "]').test(tvIdxHtml)));
+  check('icons: no emoji left in player buttons (markup or JS labels)',
+    !/(?:⏰|🎧|⚙|⧉|↗|●|⛶)/u.test(idxHtml34 + tvIdxHtml)
+    && !/textContent = '[^']*(?:⏰|🎧|⚙|⧉|↗|●|⛶|☆|★)/u.test(appSrc + tvAppSrcIcons)
+    && appSrc.includes('function setBtnBadge') && tvAppSrcIcons.includes('function setBtnBadge'));
   const stylesSrc2 = readFileSync(join(STATIC, 'styles.css'), 'utf-8');
   // Live translate (fork, 2026-12-14): button beside CC, 5-language
   // label, Google gtx -> MyMemory -> original, hidden like CC.
@@ -571,9 +583,21 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     && ['favBtn', 'qualityBtn', 'sleepBtn', 'pipBtn', 'audioBtn', 'shareBtn', 'recBtn', 'subtitleBtn', 'vlcBtn']
       .every((id) => indexHtml.indexOf('class="np-tools"') < indexHtml.indexOf('id="' + id + '"')
         && indexHtml.indexOf('id="' + id + '"') < indexHtml.indexOf('id="reportBtn"')));
-  check('tools bar: justified rows in CSS (4+4, hidden buttons re-justify)',
-    stylesSrc2.includes('.np-tools > button { flex: 1 1 22%')
+  check('tools bar: icon-only justified rows (5 per row, 44px targets)',
+    stylesSrc2.includes('.np-tools > button { flex: 1 1 16%')
+    && stylesSrc2.includes('height: 44px')
     && stylesSrc2.includes('.subtitle-overlay'));
+  // Icon-only buttons (2026-12-14): no visible label text; only the
+  // record timer span remains, badges carry sleep/subtitle values,
+  // quality flashes a toast.
+  check('icon-only: no btn-label except record timer, badges + toast present',
+    (idxHtml34.match(/class="btn-label"/g) || []).length === 1
+    && idxHtml34.includes('id="recBtn"') && idxHtml34.indexOf('class="btn-label"') > idxHtml34.indexOf('id="recBtn"')
+    && (idxHtml34.match(/class="btn-badge"/g) || []).length === 2
+    && !tvIdxHtml.includes('class="btn-label"')
+    && (tvIdxHtml.match(/class="btn-badge"/g) || []).length === 1
+    && idxHtml34.includes('id="qualityToast"')
+    && appSrc.includes('showQualityToast') && appSrc.includes('function setBtnName'));
   check('PWA: rec scripts in sw shell precache',
     swSrc.includes("'./mp4-muxer.js?v=") && swSrc.includes("'./rec-mp4.js?v="));
 }

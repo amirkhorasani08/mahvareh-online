@@ -56,7 +56,7 @@ function makeEl(tag = 'div') {
       toggle(c, force) { if (force === undefined) { if (el._classes.has(c)) el._classes.delete(c); else el._classes.add(c); } else if (force) el._classes.add(c); else el._classes.delete(c); },
       contains(c) { return el._classes.has(c); },
     },
-    textContent: '',
+    _text: '',
     value: '',
     hidden: false,
     src: '',
@@ -70,17 +70,33 @@ function makeEl(tag = 'div') {
     removeEventListener(type, fn) {
       if (this._listeners[type]) this._listeners[type] = this._listeners[type].filter((f) => f !== fn);
     },
-    setAttribute() {},
-    getAttribute() { return null; },
+    _attrs: {},
+    setAttribute(k, v) { this._attrs[k] = String(v); },
+    getAttribute(k) { return k in this._attrs ? this._attrs[k] : null; },
     removeAttribute() {},
     load() {},
     pause() {},
     play() { return Promise.resolve(); },
     scrollIntoView() {},
+    querySelector(sel) {
+      if (sel === '.btn-label') {
+        if (!this._label) this._label = makeEl('span');
+        return this._label;
+      }
+      if (sel === '.btn-badge') {
+        if (!this._badge) { this._badge = makeEl('span'); this._badge.hidden = true; }
+        return this._badge;
+      }
+      return null;
+    },
     focus() {},
     canPlayType() { return ''; },
     requestFullscreen() { return Promise.resolve(); },
   };
+  Object.defineProperty(el, 'textContent', {
+    get() { return el._text + (el._label ? el._label.textContent : ''); },
+    set(v) { el._text = String(v); },
+  });
   Object.defineProperty(el, 'innerHTML', {
     get() { return el._innerHTML; },
     set(v) { el._innerHTML = v; el.children = []; },
@@ -607,18 +623,18 @@ check('TV quality button hidden before the master playlist answers', qBtn.hidden
 check('TV player focus defaults to Back', ev('focusedElement()') === getEl('backBtn'));
 await waitQualityFetch(calls, 'TV quality button appears for a 3-level stream');
 check('TV quality button appears for a 3-level stream', qBtn.hidden === false);
-check('TV quality starts at Auto', qBtn.textContent === 'خودکار', JSON.stringify(qBtn.textContent));
+check('TV quality starts at Auto', qBtn.getAttribute('aria-label') === 'خودکار' && qBtn.textContent === '', JSON.stringify(qBtn.getAttribute('aria-label')));
 check('TV focus stays on Back when the quality button appears', ev('focusedElement()') === getEl('backBtn'));
 key('ArrowRight');
 check('TV RTL ArrowRight from Back reaches the quality button (visually right)', ev('focusedElement()') === qBtn);
 key('Enter');
-check('TV Enter cycles to 1080p (variant URL loaded)', qBtn.textContent === '1080p' && lastHls().loadedUrl === variantUrl('1080p.m3u8'), 'label=' + qBtn.textContent + ' url=' + lastHls().loadedUrl);
+check('TV Enter cycles to 1080p (variant URL loaded)', qBtn.getAttribute('aria-label') === '1080p' && lastHls().loadedUrl === variantUrl('1080p.m3u8'), 'label=' + qBtn.getAttribute('aria-label') + ' url=' + lastHls().loadedUrl);
 key('Enter');
-check('TV Enter cycles to 720p (variant URL loaded)', qBtn.textContent === '720p' && lastHls().loadedUrl === variantUrl('720p.m3u8'), 'label=' + qBtn.textContent + ' url=' + lastHls().loadedUrl);
+check('TV Enter cycles to 720p (variant URL loaded)', qBtn.getAttribute('aria-label') === '720p' && lastHls().loadedUrl === variantUrl('720p.m3u8'), 'label=' + qBtn.getAttribute('aria-label') + ' url=' + lastHls().loadedUrl);
 key('Enter');
-check('TV Enter cycles to 480p (variant URL loaded)', qBtn.textContent === '480p' && lastHls().loadedUrl === variantUrl('480p.m3u8'), 'label=' + qBtn.textContent + ' url=' + lastHls().loadedUrl);
+check('TV Enter cycles to 480p (variant URL loaded)', qBtn.getAttribute('aria-label') === '480p' && lastHls().loadedUrl === variantUrl('480p.m3u8'), 'label=' + qBtn.getAttribute('aria-label') + ' url=' + lastHls().loadedUrl);
 key('Enter');
-check('TV Enter cycles back to Auto (master URL loaded)', qBtn.textContent === 'خودکار' && lastHls().loadedUrl === qch.url, 'label=' + qBtn.textContent + ' url=' + lastHls().loadedUrl);
+check('TV Enter cycles back to Auto (master URL loaded)', qBtn.getAttribute('aria-label') === 'خودکار' && qBtn.textContent === '' && lastHls().loadedUrl === qch.url, 'label=' + qBtn.getAttribute('aria-label') + ' url=' + lastHls().loadedUrl);
 // Single-variant: button hides and focus falls back to Back.
 masterText = MASTER_1;
 FakeHls.instances = [];
@@ -642,13 +658,13 @@ check('TV focus stays on Back when the button appears (native)', ev('focusedElem
 key('ArrowRight');
 check('TV RTL ArrowRight from Back reaches the quality button (native)', ev('focusedElement()') === qBtn);
 key('Enter');
-check('TV native Enter cycles to 1080p (video.src reloaded)', qBtn.textContent === '1080p' && videoEl.src === variantUrl('1080p.m3u8'), 'label=' + qBtn.textContent + ' src=' + videoEl.src);
+check('TV native Enter cycles to 1080p (video.src reloaded)', qBtn.getAttribute('aria-label') === '1080p' && videoEl.src === variantUrl('1080p.m3u8'), 'label=' + qBtn.getAttribute('aria-label') + ' src=' + videoEl.src);
 key('Enter');
-check('TV native Enter cycles to 720p (video.src reloaded)', qBtn.textContent === '720p' && videoEl.src === variantUrl('720p.m3u8'), 'label=' + qBtn.textContent + ' src=' + videoEl.src);
+check('TV native Enter cycles to 720p (video.src reloaded)', qBtn.getAttribute('aria-label') === '720p' && videoEl.src === variantUrl('720p.m3u8'), 'label=' + qBtn.getAttribute('aria-label') + ' src=' + videoEl.src);
 key('Enter');
-check('TV native Enter cycles to 480p (video.src reloaded)', qBtn.textContent === '480p' && videoEl.src === variantUrl('480p.m3u8'), 'label=' + qBtn.textContent + ' src=' + videoEl.src);
+check('TV native Enter cycles to 480p (video.src reloaded)', qBtn.getAttribute('aria-label') === '480p' && videoEl.src === variantUrl('480p.m3u8'), 'label=' + qBtn.getAttribute('aria-label') + ' src=' + videoEl.src);
 key('Enter');
-check('TV native Enter cycles back to Auto (master URL)', qBtn.textContent === 'خودکار' && videoEl.src === qch.url, 'label=' + qBtn.textContent + ' src=' + videoEl.src);
+check('TV native Enter cycles back to Auto (master URL)', qBtn.getAttribute('aria-label') === 'خودکار' && qBtn.textContent === '' && videoEl.src === qch.url, 'label=' + qBtn.getAttribute('aria-label') + ' src=' + videoEl.src);
 ev('NATIVE_HLS = false');
 // Fetch failure (CORS blocked): the button stays hidden, focus
 // stays on Back, and playback is unaffected — play() still loads

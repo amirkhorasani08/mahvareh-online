@@ -31,7 +31,7 @@ function makeEl(tag = 'div') {
     style: {},
     dataset: {},
     classList: { add() {}, remove() {}, toggle() {} },
-    textContent: '',
+    _text: '',
     value: '',
     hidden: false,
     src: '',
@@ -45,13 +45,25 @@ function makeEl(tag = 'div') {
     removeEventListener(type, fn) {
       if (this._listeners[type]) this._listeners[type] = this._listeners[type].filter((f) => f !== fn);
     },
-    setAttribute() {},
-    getAttribute() { return null; },
+    _attrs: {},
+    setAttribute(k, v) { this._attrs[k] = String(v); },
+    getAttribute(k) { return k in this._attrs ? this._attrs[k] : null; },
     removeAttribute() {},
     load() {},
     pause() {},
     play() { return Promise.resolve(); },
     scrollIntoView() {},
+    querySelector(sel) {
+      if (sel === '.btn-label') {
+        if (!this._label) this._label = makeEl('span');
+        return this._label;
+      }
+      if (sel === '.btn-badge') {
+        if (!this._badge) { this._badge = makeEl('span'); this._badge.hidden = true; }
+        return this._badge;
+      }
+      return null;
+    },
     querySelectorAll(sel) {
       if (sel === '[data-sub-size]') {
         if (!this._sizeBtns) {
@@ -69,6 +81,10 @@ function makeEl(tag = 'div') {
     canPlayType(t) { return String(t).includes('mpegurl') ? 'maybe' : ''; },
     requestFullscreen() { return Promise.resolve(); },
   };
+  Object.defineProperty(el, 'textContent', {
+    get() { return el._text + (el._label ? el._label.textContent : ''); },
+    set(v) { el._text = String(v); },
+  });
   Object.defineProperty(el, 'innerHTML', {
     get() { return el._innerHTML; },
     set(v) { el._innerHTML = v; el.children = []; },
@@ -303,16 +319,17 @@ check('play creates an hls.js instance', FakeHls.instances.length === 1, 'got ' 
 check('quality button hidden before the master playlist answers', qualityBtn.hidden === true);
 await waitQualityFetch(calls, 'quality button appears for a 3-level stream');
 check('quality button appears for a 3-level stream', qualityBtn.hidden === false);
-check('quality starts at Auto', qualityBtn.textContent === 'خودکار', JSON.stringify(qualityBtn.textContent));
+check('quality starts at Auto', qualityBtn.getAttribute('aria-label') === 'خودکار' && qualityBtn.textContent === '', JSON.stringify(qualityBtn.getAttribute('aria-label')));
 // Cycling reloads the player with the variant URL (not a level switch).
 ev('cycleQuality()');
-check('cycle 1 → 1080p (variant URL loaded)', qualityBtn.textContent === '1080p' && lastHls().loadedUrl === variantUrl('1080p.m3u8'), 'label=' + qualityBtn.textContent + ' url=' + lastHls().loadedUrl);
+check('cycle 1 → 1080p (variant URL loaded)', qualityBtn.getAttribute('aria-label') === '1080p' && lastHls().loadedUrl === variantUrl('1080p.m3u8'), 'label=' + qualityBtn.getAttribute('aria-label') + ' url=' + lastHls().loadedUrl);
 ev('cycleQuality()');
-check('cycle 2 → 720p (variant URL loaded)', qualityBtn.textContent === '720p' && lastHls().loadedUrl === variantUrl('720p.m3u8'), 'label=' + qualityBtn.textContent + ' url=' + lastHls().loadedUrl);
+check('quality value flashes as toast, button stays icon-only', getEl('qualityToast').hidden === false && getEl('qualityToast').textContent === '720p');
+check('cycle 2 → 720p (variant URL loaded)', qualityBtn.getAttribute('aria-label') === '720p' && lastHls().loadedUrl === variantUrl('720p.m3u8'), 'label=' + qualityBtn.getAttribute('aria-label') + ' url=' + lastHls().loadedUrl);
 ev('cycleQuality()');
-check('cycle 3 → 480p (variant URL loaded)', qualityBtn.textContent === '480p' && lastHls().loadedUrl === variantUrl('480p.m3u8'), 'label=' + qualityBtn.textContent + ' url=' + lastHls().loadedUrl);
+check('cycle 3 → 480p (variant URL loaded)', qualityBtn.getAttribute('aria-label') === '480p' && lastHls().loadedUrl === variantUrl('480p.m3u8'), 'label=' + qualityBtn.getAttribute('aria-label') + ' url=' + lastHls().loadedUrl);
 ev('cycleQuality()');
-check('cycle 4 → back to Auto (master URL loaded)', qualityBtn.textContent === 'خودکار' && lastHls().loadedUrl === qch.url, 'label=' + qualityBtn.textContent + ' url=' + lastHls().loadedUrl);
+check('cycle 4 → back to Auto (master URL loaded)', qualityBtn.getAttribute('aria-label') === 'خودکار' && qualityBtn.textContent === '' && lastHls().loadedUrl === qch.url, 'label=' + qualityBtn.getAttribute('aria-label') + ' url=' + lastHls().loadedUrl);
 // Duplicate heights collapse to one option (two 720p renditions).
 masterText = MASTER_DUP;
 FakeHls.instances = [];
@@ -320,9 +337,9 @@ calls = qualityFetchCalls;
 ev('play(__qch)');
 await waitQualityFetch(calls, 'quality button appears for duplicate-height master');
 ev('cycleQuality()');
-check('duplicate heights deduped (1080p first)', qualityBtn.textContent === '1080p' && lastHls().loadedUrl === variantUrl('1080p.m3u8'));
+check('duplicate heights deduped (1080p first)', qualityBtn.getAttribute('aria-label') === '1080p' && lastHls().loadedUrl === variantUrl('1080p.m3u8'));
 ev('cycleQuality()');
-check('duplicate heights deduped (720p uses first 720p variant)', qualityBtn.textContent === '720p' && lastHls().loadedUrl === variantUrl('720p-a.m3u8'));
+check('duplicate heights deduped (720p uses first 720p variant)', qualityBtn.getAttribute('aria-label') === '720p' && lastHls().loadedUrl === variantUrl('720p-a.m3u8'));
 // Single-variant: button hides.
 masterText = MASTER_1;
 FakeHls.instances = [];
@@ -348,15 +365,15 @@ ev('play(__qch)');
 check('native HLS creates no hls.js instance', FakeHls.instances.length === 0);
 await waitQualityFetch(calls, 'quality button appears with native HLS');
 check('quality button APPEARS with native HLS (variant URLs)', qualityBtn.hidden === false, 'hidden=' + qualityBtn.hidden);
-check('native HLS quality starts at Auto', qualityBtn.textContent === 'خودکار', JSON.stringify(qualityBtn.textContent));
+check('native HLS quality starts at Auto', qualityBtn.getAttribute('aria-label') === 'خودکار' && qualityBtn.textContent === '', JSON.stringify(qualityBtn.getAttribute('aria-label')));
 ev('cycleQuality()');
-check('native HLS cycle 1 → 1080p reloads video.src', qualityBtn.textContent === '1080p' && videoEl.src === variantUrl('1080p.m3u8'), 'label=' + qualityBtn.textContent + ' src=' + videoEl.src);
+check('native HLS cycle 1 → 1080p reloads video.src', qualityBtn.getAttribute('aria-label') === '1080p' && videoEl.src === variantUrl('1080p.m3u8'), 'label=' + qualityBtn.getAttribute('aria-label') + ' src=' + videoEl.src);
 ev('cycleQuality()');
-check('native HLS cycle 2 → 720p reloads video.src', qualityBtn.textContent === '720p' && videoEl.src === variantUrl('720p.m3u8'), 'label=' + qualityBtn.textContent + ' src=' + videoEl.src);
+check('native HLS cycle 2 → 720p reloads video.src', qualityBtn.getAttribute('aria-label') === '720p' && videoEl.src === variantUrl('720p.m3u8'), 'label=' + qualityBtn.getAttribute('aria-label') + ' src=' + videoEl.src);
 ev('cycleQuality()');
-check('native HLS cycle 3 → 480p reloads video.src', qualityBtn.textContent === '480p' && videoEl.src === variantUrl('480p.m3u8'), 'label=' + qualityBtn.textContent + ' src=' + videoEl.src);
+check('native HLS cycle 3 → 480p reloads video.src', qualityBtn.getAttribute('aria-label') === '480p' && videoEl.src === variantUrl('480p.m3u8'), 'label=' + qualityBtn.getAttribute('aria-label') + ' src=' + videoEl.src);
 ev('cycleQuality()');
-check('native HLS cycle 4 → Auto reloads master URL', qualityBtn.textContent === 'خودکار' && videoEl.src === qch.url, 'label=' + qualityBtn.textContent + ' src=' + videoEl.src);
+check('native HLS cycle 4 → Auto reloads master URL', qualityBtn.getAttribute('aria-label') === 'خودکار' && qualityBtn.textContent === '' && videoEl.src === qch.url, 'label=' + qualityBtn.getAttribute('aria-label') + ' src=' + videoEl.src);
 getEl('video').canPlayType = () => '';
 sandbox.navigator.userAgent = 'Mozilla/5.0 (X11; Linux x86_64)';
 // Fetch failure (CORS blocked): the button stays hidden and
@@ -376,7 +393,7 @@ sandbox.fetch = realFetch;
 check('history: play recorded to localStorage', (store.get('msat_history_v1') || '').includes('جم') || (store.get('msat_history_v1') || '').length > 10);
 check('history: continue row rendered', getEl('continueSection').hidden === false && getEl('continueRow').children.length > 0);
 check('sleep: cycle arms 15 min', (ev('cycleSleep()'), ev('sleepEndsAt') > Date.now()));
-check('sleep: button shows remaining', /⏰ \d+:\d{2}/.test(getEl('sleepBtn').textContent), getEl('sleepBtn').textContent);
+check('sleep: countdown badge shows remaining', /^\d+:\d{2}$/.test(getEl('sleepBtn').querySelector('.btn-badge').textContent) && getEl('sleepBtn').querySelector('.btn-badge').hidden === false, getEl('sleepBtn').querySelector('.btn-badge').textContent);
 ev('clearSleep()');
 check('sleep: cleared back to off', ev('sleepEndsAt') === 0);
 check('share: deep link round-trips', (() => {
@@ -396,10 +413,10 @@ check('radio: feed rows load locally', await (async () => {
 })());
 
 // --- 2026-12-12 recording (morteza08 PR #1) ---
-check('recording: button present with idle label', (() => {
+check('recording: icon-only idle, name in aria-label', (() => {
   ev('updateRecBtn()');
-  return getEl('recBtn').textContent.includes('ضبط');
-})(), getEl('recBtn').textContent);
+  return getEl('recBtn').textContent === '' && getEl('recBtn').getAttribute('aria-label') === 'ضبط';
+})(), getEl('recBtn').textContent + '/' + getEl('recBtn').getAttribute('aria-label'));
 check('recording: inactive before start', ev('recIsActive()') === false);
 check('recording: time/size formatters', ev('recFmtTime(65000)') === '1:05' && ev('recFmtSize(1500000)') === '1.4 MB');
 
@@ -482,8 +499,8 @@ sandbox.window.AudioContext = FakeAudioContext;
 check('subtitles: lazy — no worker/audio graph before tap',
   FakeSubtitleWorker.instances.length === 0 && FakeAudioContext.instances.length === 0
   && ev('subState') === 'off');
-check('subtitles: button label rendered', getEl('subtitleBtn').textContent.includes('زیرنویس زنده'),
-  getEl('subtitleBtn').textContent);
+check('subtitles: icon-only, name in aria-label', getEl('subtitleBtn').textContent === '' && getEl('subtitleBtn').getAttribute('aria-label') === 'زیرنویس زنده',
+  getEl('subtitleBtn').textContent + '/' + getEl('subtitleBtn').getAttribute('aria-label'));
 
 // TS fixture: PAT + PMT (AAC 0x0f pid 0x101) + one audio PES
 // carrying two ADTS frames.
@@ -579,8 +596,8 @@ subWorker.onmessage({ data: { type: 'progress', file: 'onnx/encoder_model_quanti
 check('subtitles: download progress on button only, nothing over video',
   ev('subProgressPct') === 50 && getEl('subtitleOverlay').hidden === true
   && getEl('subtitleText').textContent === ''
-  && getEl('subtitleBtn').textContent.includes('۵۰'),
-  getEl('subtitleText').textContent + ' / ' + getEl('subtitleBtn').textContent);
+  && getEl('subtitleBtn').querySelector('.btn-badge').textContent.includes('۵۰'),
+  getEl('subtitleText').textContent + ' / ' + getEl('subtitleBtn').querySelector('.btn-badge').textContent);
 subWorker.onmessage({ data: { type: 'ready' } });
 for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
 check('subtitles: ready starts segment fetch (lowest variant, live edge)',
