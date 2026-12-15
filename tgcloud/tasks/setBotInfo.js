@@ -1,51 +1,29 @@
 import { api } from 'sdk';
 
-// One-off (not scheduled): sets the bot's start-page texts — the
-// description shown in an empty chat before /start, and the short
-// description on the bot's profile — in English (default), Persian,
-// Arabic and Russian. Run with: npx tgcloud run tasks/setBotInfo
-const TEXTS = {
-  en: {
-    description:
-      '📡 Online Satellite — watch 20,000+ live TV and radio channels from 185+ countries, including Persian satellite channels. Free, no dish, no sign-up.\n\n' +
-      '⭐ Favorites · 🔎 search · 🎛 advanced filter (country, content, language) · 🎬 movies, news and entertainment\n\n' +
-      'Tap Start, then «Open app».',
-    short: 'Live satellite TV & radio from 185+ countries. Free, no dish, no sign-up.',
-  },
-  fa: {
-    description:
-      '📡 ماهواره آنلاین — تماشای زنده‌ی بیش از ۲۰٬۰۰۰ شبکه‌ی تلویزیونی و رادیویی از ۱۸۵ کشور، از جمله شبکه‌های ماهواره‌ای فارسی‌زبان. رایگان، بدون دیش و بدون ثبت‌نام.\n\n' +
-      '⭐ علاقه‌مندی‌ها · 🔎 جستجو · 🎛 فیلتر پیشرفته (کشور، محتوا، زبان) · 🎬 فیلم، خبر و سرگرمی\n\n' +
-      'روی Start بزن و بعد «باز کردن اپ» را انتخاب کن.',
-    short: 'تلویزیون و رادیوی زنده‌ی ماهواره‌ای از ۱۸۵ کشور. رایگان، بدون دیش و ثبت‌نام.',
-  },
-  ar: {
-    description:
-      '📡 الأقمار الصناعية أونلاين — شاهد أكثر من 20,000 قناة تلفزيونية وإذاعية مباشرة من أكثر من 185 دولة، بما فيها القنوات الفضائية العربية والفارسية. مجاناً، بدون صحن لاقط وبدون تسجيل.\n\n' +
-      '⭐ المفضلة · 🔎 البحث · 🎛 فلتر متقدم (البلد، المحتوى، اللغة) · 🎬 أفلام وأخبار وترفيه\n\n' +
-      'اضغط Start ثم «فتح التطبيق».',
-    short: 'تلفزيون وإذاعة فضائية مباشرة من أكثر من 185 دولة. مجاناً وبدون صحن أو تسجيل.',
-  },
-  ru: {
-    description:
-      '📡 Online Satellite — более 20 000 телеканалов и радиостанций в прямом эфире из 185+ стран, включая персидские спутниковые каналы. Бесплатно, без тарелки и без регистрации.\n\n' +
-      '⭐ Избранное · 🔎 поиск · 🎛 расширенный фильтр (страна, контент, язык) · 🎬 кино, новости и развлечения\n\n' +
-      'Нажмите Start, затем «Открыть приложение».',
-    short: 'Спутниковое ТВ и радио онлайн из 185+ стран. Бесплатно, без тарелки и регистрации.',
-  },
+// One-off (not scheduled): sets the bot's start-page description (shown
+// in an empty chat before /start) as ONE text holding all four languages
+// (English, Persian, Arabic, Russian) plus the GitHub link, for every user.
+// The short description (profile, max 120 chars) stays per language.
+// Run with: npx tgcloud run tasks/setBotInfo
+const DESCRIPTION =
+  '🇬🇧 Online Satellite — 20,000+ live TV & radio channels from 185+ countries. Free, no dish, no sign-up.\n\n🇮🇷 ماهواره آنلاین — بیش از ۲۰٬۰۰۰ شبکه‌ی زنده‌ی تلویزیون و رادیو از ۱۸۵ کشور. رایگان، بدون دیش و ثبت‌نام.\n\n🇸🇦 الأقمار الصناعية أونلاين — أكثر من 20,000 قناة تلفزيون وراديو مباشرة من 185 دولة. مجاناً وبدون تسجيل.\n\n🇷🇺 Online Satellite — 20 000+ ТВ и радиоканалов в прямом эфире из 185 стран. Бесплатно, без регистрации.\n\n🔗 GitHub: https://github.com/amirkhorasani08/online-satellite';
+
+const SHORT = {
+  en: 'Live satellite TV & radio from 185+ countries. Free, no dish, no sign-up.',
+  fa: 'تلویزیون و رادیوی زنده‌ی ماهواره‌ای از ۱۸۵ کشور. رایگان، بدون دیش و ثبت‌نام.',
+  ar: 'تلفزيون وإذاعة فضائية مباشرة من أكثر من 185 دولة. مجاناً وبدون صحن أو تسجيل.',
+  ru: 'Спутниковое ТВ и радио онлайн из 185+ стран. Бесплатно, без тарелки и регистрации.',
 };
 
 export default async function () {
-  const done = [];
-  for (const [lang, t] of Object.entries(TEXTS)) {
-    // English is also the default for every language not listed.
-    const codes = lang === 'en' ? [undefined, 'en'] : [lang];
-    for (const language_code of codes) {
-      const extra = language_code ? { language_code } : {};
-      await api.setMyDescription({ description: t.description, ...extra });
-      await api.setMyShortDescription({ short_description: t.short, ...extra });
-      done.push(language_code || 'default');
-    }
+  // Default (all languages): the combined four-language text.
+  await api.setMyDescription({ description: DESCRIPTION });
+  await api.setMyShortDescription({ short_description: SHORT.en });
+  for (const language_code of Object.keys(SHORT)) {
+    // Empty string clears the per-language description, so every user
+    // sees the combined default.
+    await api.setMyDescription({ description: '', language_code });
+    await api.setMyShortDescription({ short_description: SHORT[language_code], language_code });
   }
-  return { ok: true, set: done };
+  return { ok: true, length: DESCRIPTION.length };
 }
