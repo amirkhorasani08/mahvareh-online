@@ -22,7 +22,7 @@
   <script src="../hls.min.js"></script>
   <script src="../data.js"></script>
   <script src="theme.js"></script>
-  <link rel="stylesheet" href="styles.css?v=5">
+  <link rel="stylesheet" href="styles.css?v=6">
   <link rel="stylesheet" href="themes.css">
 </head>
 <body>
@@ -44,6 +44,9 @@
       </div>
     </header>
 
+    <div class="lang-menu-backdrop" id="advMenu" hidden>
+      <div class="lang-menu adv-menu" id="advMenuList" role="menu" aria-label="Advanced filter"></div>
+    </div>
     <div class="lang-menu-backdrop" id="langMenu" hidden>
       <div class="lang-menu" id="langMenuList" role="menu" aria-label="Language"></div>
     </div>
@@ -102,6 +105,6 @@
   </div>
 
   <script>window.OSTheme && OSTheme.mount('cycle');</script>
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

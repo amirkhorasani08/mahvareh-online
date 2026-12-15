@@ -49,7 +49,11 @@ const FEEDS = {
       // Telewebion Aburayhan «(جایگزین)» rows (iOS-only, CORS
       // restricted to telewebion.ir; «(جایگزین ۲)» where an sdm/
       // adabmedia alternate already holds the name) + VOA Persian
-      // alternate voaphls.wns.live (CORS *) → 125 rows. Persiana
+      // alternate voaphls.wns.live (CORS *) → 125 rows. +54 rows 2026-12-14
+      // (deep search round 2: Hispan/iFilm2/Arabic, Press TV FR,
+      // Taftan provincial, Mohabat, Omid Javedan, Imam Hussein 6,
+      // Afghan 1TV/Payam/ToloNews, cp13 GEM alternates + new
+      // satellite channels) → 179 rows. Persiana
       // Sports alternates were all dead on probe (ardanmi/behbodin
       // socket errors, bitaneshan/abntv 403) — none added.
       { key: 'darknama-alt', url: 'https://amirkhorasani08.github.io/online-satellite/app/darknama-alt.m3u' },
@@ -648,6 +652,12 @@ const NO_CORS_HOSTS = [
   'amagi.tv',
   'c5c391eb5d6c43019e76edc4ea5c726b.mediatailor.us-east-1.amazonaws.com',
   'cp12.adabmedia.com',
+  // Added 2026-12-14 (deep search round 2): cp13 GEM/satellite
+  // alternates + new channels, Al Alam official, Imam Hussein TV —
+  // playlists send no CORS header, iOS/native only.
+  'cp13.adabmedia.com',
+  'live2.alalam.ir',
+  'live.imamhossaintv.com',
   'daioncdn.net',
   'duhnet.tv',
   'fa.imamhusseintv.com',

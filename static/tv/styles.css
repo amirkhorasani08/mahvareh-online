@@ -430,3 +430,8 @@ body {
 .player-btn:focus-visible, .player-exit:focus-visible, .player-fullscreen:focus-visible {
   border-color: var(--focus); box-shadow: 0 0 0 4px var(--focus-glow);
 }
+
+/* Advanced filter overlay (fork, 2026-12-15): reuses the language
+   menu look; wider, centred, rows cycle values with left/right. */
+.adv-menu { width: 640px; left: 50% !important; right: auto !important; transform: translateX(-50%); }
+.adv-menu .adv-axis { white-space: normal; }

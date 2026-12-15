@@ -212,8 +212,16 @@ check('empty text stays hidden with tiles present', emptyEl.hidden === true);
 // 2026-12-12.
 check('count text shows 358 (524 minus 166 no-CORS rows)', String(countEl.textContent).includes('۳۵۸'), JSON.stringify(countEl.textContent));
 check('status cleared after load', statusEl.textContent === '', JSON.stringify(statusEl.textContent));
-check('chips rendered: fav + 194 feeds', chipsEl.children.length === 195, 'got ' + chipsEl.children.length);
+check('chips rendered: advanced filter + fav + 194 feeds', chipsEl.children.length === 196, 'got ' + chipsEl.children.length);
 check('cols is 6 at 1920px wide', ev('cols') === 6, 'got ' + ev('cols'));
+check('chip order: filter, fav, Iran, movies, entertainment, news', ev("chipEls.slice(0,6).map(c=>c._feedKey).join(',')") === 'adv,fav,fas,movies,entertainment,news', ev("chipEls.slice(0,6).map(c=>c._feedKey).join(',')"));
+ev('openAdvMenu()');
+check('adv menu opens with 5 rows (3 axes + show + clear)', ev('advMenuOpen') === true && ev('advMenuEls.length') === 5 && ev('focusZone') === 'advMenu');
+key('ArrowRight');
+check('adv menu: arrow cycles the country value', ev('advDraft.country') !== '');
+key('Escape');
+check('adv menu: Back closes without applying', ev('advMenuOpen') === false && ev('advSel.country') === '' && ev('focusZone') === 'chips');
+ev("setFocus('grid', 0)");
 check('initial focus: grid, first tile', ev('focusZone') === 'grid' && ev('focusIndex') === 0);
 check('focused tile has the focus ring', gridEl.children[0].children[0].classList.contains('focused'));
 
@@ -346,7 +354,7 @@ check('clear restores the feed', ev('searchQuery') === '' && ev('channels.length
 check('search clear button hides again', searchClearEl.hidden === true);
 
 // Number key jumps to a feed chip.
-const thirdChipKey = ev('chipEls[2]._feedKey');
+const thirdChipKey = ev('chipEls[3]._feedKey'); // chip 0 is the advanced filter
 key('3');
 check('number key 3 selects the 3rd feed chip', ev('currentFeed') === thirdChipKey, 'got ' + ev('currentFeed') + ', want ' + thirdChipKey);
 await waitFor(() => ev('feedPhase') === 'ready' && ev('channels.length') > 0 && ev('currentFeed') === thirdChipKey, 30000, 'third feed to load');

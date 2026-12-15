@@ -49,6 +49,14 @@ function sendEvent(name) {
 // TV-only keys (back, hint). Default language is Persian.
 const I18N = {
   fa: {
+    advBtn: 'فیلتر پیشرفته',
+    advCountry: 'کشور',
+    advContent: 'محتوا',
+    advLang: 'زبان',
+    advAny: 'همه',
+    advApply: 'نمایش',
+    advClear: 'پاک کردن',
+    advNeedOne: 'حداقل یکی از کشور، محتوا یا زبان را انتخاب کن',
     brandTitle: 'ماهواره آنلاین',
     brandSub: 'پخش زنده‌ی شبکه‌های ماهواره‌ای، بدون دیش',
     statusPick: 'یه شبکه رو انتخاب کن',
@@ -82,6 +90,14 @@ const I18N = {
     searchClear: 'پاک کردن جستجو',
   },
   en: {
+    advBtn: 'Advanced filter',
+    advCountry: 'Country',
+    advContent: 'Content',
+    advLang: 'Language',
+    advAny: 'Any',
+    advApply: 'Show',
+    advClear: 'Clear',
+    advNeedOne: 'Pick at least a country, content or language',
     brandTitle: 'Mahvareh Online',
     brandSub: 'Live satellite TV channels, no dish',
     statusPick: 'Pick a channel',
@@ -115,6 +131,14 @@ const I18N = {
     searchClear: 'Clear search',
   },
   zh: {
+    advBtn: '高级筛选',
+    advCountry: '国家',
+    advContent: '内容',
+    advLang: '语言',
+    advAny: '全部',
+    advApply: '显示',
+    advClear: '清除',
+    advNeedOne: '请至少选择国家、内容或语言之一',
     brandTitle: '卫星在线',
     brandSub: '卫星电视频道直播，无需卫星锅',
     statusPick: '选择一个频道',
@@ -148,6 +172,14 @@ const I18N = {
     searchClear: '清除搜索',
   },
   ar: {
+    advBtn: 'تصفية متقدمة',
+    advCountry: 'الدولة',
+    advContent: 'المحتوى',
+    advLang: 'اللغة',
+    advAny: 'الكل',
+    advApply: 'عرض',
+    advClear: 'مسح',
+    advNeedOne: 'اختر دولة أو محتوى أو لغة على الأقل',
     brandTitle: 'البث الفضائي عبر الإنترنت',
     brandSub: 'قنوات فضائية مباشرة، بدون طبق',
     statusPick: 'اختر قناة',
@@ -181,6 +213,14 @@ const I18N = {
     searchClear: 'مسح البحث',
   },
   ru: {
+    advBtn: 'Расширенный фильтр',
+    advCountry: 'Страна',
+    advContent: 'Контент',
+    advLang: 'Язык',
+    advAny: 'Все',
+    advApply: 'Показать',
+    advClear: 'Сбросить',
+    advNeedOne: 'Выберите хотя бы страну, контент или язык',
     brandTitle: 'Спутник онлайн',
     brandSub: 'Спутниковые каналы в прямом эфире, без антенны',
     statusPick: 'Выберите канал',
@@ -492,6 +532,7 @@ function langEls() {
 function focusedElement() {
   if (focusZone === 'lang') return langEls()[focusIndex] || null;
   if (focusZone === 'langMenu') return langMenuEls[focusIndex] || null;
+  if (focusZone === 'advMenu') return advMenuEls[focusIndex] || null;
   if (focusZone === 'chips') return chipEls[focusIndex] || null;
   if (focusZone === 'search') return searchEls()[focusIndex] || null;
   if (focusZone === 'grid') return tileEls[focusIndex] || null;
@@ -528,6 +569,7 @@ function renderFocus() {
   if (focusZone === 'grid') focusIndex = Math.max(0, Math.min(focusIndex, tileEls.length - 1));
   if (focusZone === 'player') focusIndex = Math.max(0, Math.min(focusIndex, playerBtns().length - 1));
   if (focusZone === 'langMenu') focusIndex = Math.max(0, Math.min(focusIndex, langMenuEls.length - 1));
+  if (focusZone === 'advMenu') focusIndex = Math.max(0, Math.min(focusIndex, advMenuEls.length - 1));
   if (focusZone === 'lang') focusIndex = Math.max(0, Math.min(focusIndex, langEls().length - 1));
   const el = focusedElement();
   focusedEl = el;
@@ -728,6 +770,11 @@ function onKey(e) {
   // Open language menu captures the remote: up/down walk the
   // options, Enter applies, Back/Escape closes unchanged. Number
   // keys and grid navigation must not leak through the overlay.
+  if (advMenuOpen) {
+    onAdvKey(k);
+    if (e.preventDefault) e.preventDefault();
+    return;
+  }
   if (langMenuOpen) {
     if (k === 'ArrowDown') moveFocus('down');
     else if (k === 'ArrowUp') moveFocus('up');
@@ -762,8 +809,11 @@ function onKey(e) {
   // Number keys 1-9 jump straight to a feed chip.
   if (playerOpen === false && /^[1-9]$/.test(k)) {
     const idx = parseInt(k, 10) - 1;
-    if (idx < chipEls.length) {
-      selectFeed(chipEls[idx]._feedKey);
+    // The advanced-filter chip is not a feed: numbers skip it, so
+    // 1 = Favorites, 2 = Iran, 3 = Movies … as before.
+    const feedChips = chipEls.filter((c) => c._feedKey !== 'adv');
+    if (idx < feedChips.length) {
+      selectFeed(feedChips[idx]._feedKey);
       if (e.preventDefault) e.preventDefault();
     }
     return;
@@ -934,12 +984,202 @@ function feedList() {
   }));
 }
 
+// --- Category order + advanced filter (fork, 2026-12-15, Amir) ---
+// Same as the phone app: chips Favorites, Iran, Movies,
+// Entertainment, News, then the rest. The advanced filter is a
+// D-pad overlay (like the language menu): three rows cycle their
+// value with left/right or OK, then Show / Clear. Result = the
+// intersection of the iptv-org country, category and language
+// playlists' stream URLs.
+const CHIP_PRIORITY = ['fas', 'movies', 'entertainment', 'news'];
+const IPTV = 'https://iptv-org.github.io/iptv/';
+const ADV_CONTENT = [
+  ['news', 'خبری', 'News'], ['movies', 'فیلم', 'Movies'], ['entertainment', 'سرگرمی', 'Entertainment'],
+  ['series', 'سریال', 'Series'], ['sports', 'ورزشی', 'Sports'], ['music', 'موسیقی', 'Music'],
+  ['kids', 'کودک', 'Kids'], ['documentary', 'مستند', 'Documentary'], ['comedy', 'کمدی', 'Comedy'],
+  ['general', 'عمومی', 'General'], ['culture', 'فرهنگی', 'Culture'], ['education', 'آموزشی', 'Education'],
+  ['religious', 'مذهبی', 'Religious'], ['business', 'اقتصادی', 'Business'], ['cooking', 'آشپزی', 'Cooking'],
+  ['travel', 'سفر', 'Travel'], ['science', 'علمی', 'Science'], ['lifestyle', 'سبک زندگی', 'Lifestyle'],
+];
+const ADV_LANGS = [
+  ['fas', 'فارسی', 'Persian'], ['eng', 'انگلیسی', 'English'], ['ara', 'عربی', 'Arabic'],
+  ['tur', 'ترکی', 'Turkish'], ['fra', 'فرانسوی', 'French'], ['deu', 'آلمانی', 'German'],
+  ['spa', 'اسپانیایی', 'Spanish'], ['rus', 'روسی', 'Russian'], ['zho', 'چینی', 'Chinese'],
+  ['hin', 'هندی', 'Hindi'], ['urd', 'اردو', 'Urdu'], ['pus', 'پشتو', 'Pashto'],
+  ['kur', 'کردی', 'Kurdish'], ['aze', 'آذری', 'Azerbaijani'], ['ita', 'ایتالیایی', 'Italian'],
+  ['por', 'پرتغالی', 'Portuguese'], ['jpn', 'ژاپنی', 'Japanese'], ['kor', 'کره‌ای', 'Korean'],
+];
+let advSel = { country: '', content: '', language: '' };
+let advDraft = null;
+let advMenuOpen = false;
+let advMenuEls = [];
+
+function orderedFeedList() {
+  const list = feedList();
+  const head = [];
+  CHIP_PRIORITY.forEach((k) => { const f = list.find((x) => x.key === k); if (f) head.push(f); });
+  return head.concat(list.filter((x) => !CHIP_PRIORITY.includes(x.key)));
+}
+
+function advCountryOptions() {
+  const out = [['ir', S('fasLabel')]];
+  Object.keys(FEEDS).forEach((k) => {
+    const d = FEEDS[k];
+    const m = d && d.url && d.url.match(/\/countries\/([a-z]+)\.m3u$/);
+    if (m) out.push([m[1], d.label]);
+  });
+  return out;
+}
+
+function advAxes() {
+  return [
+    { key: 'country', label: S('advCountry'), opts: advCountryOptions() },
+    { key: 'content', label: S('advContent'), opts: ADV_CONTENT },
+    { key: 'language', label: S('advLang'), opts: ADV_LANGS },
+  ];
+}
+
+function advOptText(o) { return o[2] === undefined ? o[1] : (lang === 'fa' ? o[1] : o[2]); }
+
+function advValueText(axis, value) {
+  const o = axis.opts.find((x) => x[0] === value);
+  return o ? advOptText(o) : S('advAny');
+}
+
+function advLabel() {
+  return advAxes().filter((ax) => advSel[ax.key]).map((ax) => advValueText(ax, advSel[ax.key])).join(' · ');
+}
+
+async function fetchAdvRows() {
+  const urls = [];
+  if (advSel.country) urls.push(IPTV + 'countries/' + advSel.country + '.m3u');
+  if (advSel.content) urls.push(IPTV + 'categories/' + advSel.content + '.m3u');
+  if (advSel.language) urls.push(IPTV + 'languages/' + advSel.language + '.m3u');
+  const lists = await Promise.all(urls.map(async (u) => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 15000);
+    try {
+      const res = await fetch(u, { signal: ctrl.signal });
+      if (!res.ok) throw new Error('playlist fetch failed: ' + res.status);
+      return filterSourceRows(parseM3u(await res.text()), 'adv', 'adv');
+    } finally { clearTimeout(timer); }
+  }));
+  if (!lists.length) return [];
+  const sets = lists.slice(1).map((l) => new Set(l.map((r) => r.url)));
+  const seen = new Set();
+  const rows = lists[0].filter((r) => {
+    if (seen.has(r.url) || !sets.every((x) => x.has(r.url))) return false;
+    seen.add(r.url);
+    return true;
+  });
+  rows.sort((a, b) => a.name.localeCompare(b.name, lang));
+  return rows;
+}
+
+function renderAdvMenu() {
+  const list = document.getElementById('advMenuList');
+  if (!list) return;
+  list.innerHTML = '';
+  advMenuEls = [];
+  advAxes().forEach((ax) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'lang-option adv-axis';
+    b.textContent = ax.label + ':  ‹ ' + advValueText(ax, advDraft[ax.key]) + ' ›';
+    b._advAxis = ax.key;
+    b.addEventListener('click', () => cycleAdv(ax.key, 1));
+    list.appendChild(b);
+    advMenuEls.push(b);
+  });
+  [['apply', S('advApply')], ['clear', S('advClear')]].forEach(([act, label]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'lang-option adv-action' + (act === 'apply' ? ' current' : '');
+    b.textContent = label;
+    b._advAction = act;
+    b.addEventListener('click', () => (act === 'apply' ? applyAdv() : clearAdv()));
+    list.appendChild(b);
+    advMenuEls.push(b);
+  });
+}
+
+function cycleAdv(axisKey, delta) {
+  const ax = advAxes().find((x) => x.key === axisKey);
+  if (!ax) return;
+  const values = [''].concat(ax.opts.map((o) => o[0]));
+  let i = values.indexOf(advDraft[axisKey] || '');
+  i = (i + delta + values.length) % values.length;
+  advDraft[axisKey] = values[i];
+  const keep = focusIndex;
+  renderAdvMenu();
+  setFocus('advMenu', keep);
+}
+
+function openAdvMenu() {
+  const menu = document.getElementById('advMenu');
+  if (!menu || playerOpen) return;
+  advDraft = Object.assign({}, advSel);
+  renderAdvMenu();
+  advMenuOpen = true;
+  menu.hidden = false;
+  setFocus('advMenu', 0);
+}
+
+function closeAdvMenu() {
+  if (!advMenuOpen) return;
+  advMenuOpen = false;
+  const menu = document.getElementById('advMenu');
+  if (menu) menu.hidden = true;
+  const i = chipEls.findIndex((c) => c._feedKey === 'adv');
+  setFocus('chips', Math.max(0, i));
+}
+
+function applyAdv() {
+  if (!advDraft.country && !advDraft.content && !advDraft.language) { setStatus(S('advNeedOne'), true); return; }
+  advSel = Object.assign({}, advDraft);
+  advMenuOpen = false;
+  const menu = document.getElementById('advMenu');
+  if (menu) menu.hidden = true;
+  currentFeed = 'adv';
+  searchQuery = '';
+  searchPhase = 'ready';
+  searchSeq++;
+  if (searchTimer) { clearTimeout(searchTimer); searchTimer = null; }
+  if (searchInput) searchInput.value = '';
+  if (searchClearBtn) searchClearBtn.hidden = true;
+  renderChips();
+  loadFeed();
+}
+
+function clearAdv() {
+  advSel = { country: '', content: '', language: '' };
+  advDraft = Object.assign({}, advSel);
+  closeAdvMenu();
+  if (currentFeed === 'adv') selectFeed('fas');
+}
+
+function onAdvKey(k) {
+  if (k === 'ArrowDown') setFocus('advMenu', Math.min(advMenuEls.length - 1, focusIndex + 1));
+  else if (k === 'ArrowUp') setFocus('advMenu', Math.max(0, focusIndex - 1));
+  else if (k === 'ArrowLeft' || k === 'ArrowRight') {
+    const el = advMenuEls[focusIndex];
+    if (el && el._advAxis) cycleAdv(el._advAxis, horizDelta(k === 'ArrowLeft' ? 'left' : 'right') > 0 ? 1 : -1);
+  } else if (k === 'Enter' || k === 'NumpadEnter') {
+    const el = advMenuEls[focusIndex];
+    if (!el) return;
+    if (el._advAxis) cycleAdv(el._advAxis, 1);
+    else if (el._advAction === 'apply') applyAdv();
+    else if (el._advAction === 'clear') clearAdv();
+  } else if (k === 'Escape' || k === 'Backspace' || k === 'BrowserBack') closeAdvMenu();
+}
+
 function renderChips() {
   chipsEl.innerHTML = '';
   chipEls = [];
-  const all = [{ key: 'fav', label: S('favChip') }]
+  const advText = currentFeed === 'adv' && advLabel() ? advLabel() : S('advBtn');
+  const all = [{ key: 'adv', label: '⚙ ' + advText }, { key: 'fav', label: S('favChip') }]
     .concat(watchHistory.length ? [{ key: 'recent', label: '▶ ' + S('continueTitle') }] : [])
-    .concat(feedList());
+    .concat(orderedFeedList());
   all.forEach((f) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -1103,6 +1343,7 @@ function loadMoreRows() {
 
 function selectFeed(key) {
   if (!key) return;
+  if (key === 'adv') { openAdvMenu(); return; }
   currentFeed = key;
   // Selecting a feed ends any active search (same as the phone
   // app's chip click), so the grid phase tracks the feed load.
@@ -1123,6 +1364,18 @@ async function loadFeed() {
   renderedCount = 0;
   hasMore = false;
   try {
+    if (currentFeed === 'adv') {
+      feedPhase = 'loading';
+      channels = [];
+      renderGrid();
+      channels = visibleRows(await fetchAdvRows());
+      feedTotal = channels.length;
+      feedPhase = 'ready';
+      setStatus(channels.length ? '' : S('noChannels'));
+      renderGrid();
+      setFocus('grid', 0);
+      return;
+    }
     if (currentFeed === 'recent') {
       channels = watchHistory.slice();
       feedTotal = channels.length;
