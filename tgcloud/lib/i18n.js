@@ -381,7 +381,7 @@ export function languagePickerKeyboard() {
 export function welcomeKeyboard(lang) {
   return {
     inline_keyboard: [
-      [{ text: t('openApp', lang), web_app: { url: MINI_APP_URL } }],
+      [{ text: t('openApp', lang), web_app: { url: MINI_APP_URL + '?lang=' + encodeURIComponent(lang) } }],
       [{ text: t('langButton', lang), callback_data: 'lang:pick' }],
     ],
   };

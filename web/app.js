@@ -5069,6 +5069,13 @@ if (langSelect) {
 }
 
 function detectLang() {
+  // The Telegram bot opens the Mini App with ?lang=<code> — the language
+  // the user picked on the bot's start page (fork, 2026-12-15, Amir).
+  // It wins over the saved one and is then saved by applyLang().
+  try {
+    const q = new URLSearchParams(location.search).get('lang');
+    if (q && I18N[q]) return q;
+  } catch (e) { /* ignore */ }
   try {
     const saved = localStorage.getItem(LANG_KEY);
     if (saved && I18N[saved]) return saved;
