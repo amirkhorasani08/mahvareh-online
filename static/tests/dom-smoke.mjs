@@ -184,7 +184,11 @@ check('skeleton gone after load', !listEl.children.some((c) => String(c.classNam
 check('empty text stays hidden with rows present', emptyEl.hidden === true);
 check('count text shows 524 (fa digits)', String(countEl.textContent).includes('۵۲۴'), JSON.stringify(countEl.textContent));
 check('status cleared after load', statusEl.textContent === '', JSON.stringify(statusEl.textContent));
-check('chips rendered: fav + 194 feeds', chipsEl.children.length === 195, 'got ' + chipsEl.children.length);
+check('chips rendered: advanced filter + fav + 194 feeds', chipsEl.children.length === 196, 'got ' + chipsEl.children.length);
+{
+  const order = [...chipsEl.children].slice(0, 6).map((b) => b.textContent.trim());
+  check('chip order: filter, fav, Iran, movies, entertainment, news', chipsEl.children[0].getAttribute('aria-label') === 'فیلتر پیشرفته' && order[1].includes('علاقه') && order[2].includes('ایران') && order[3] === 'فیلم' && order[4] === 'سرگرمی' && order[5] === 'خبری', JSON.stringify(order));
+}
 
 // Favorites toggle (localStorage backend in a plain browser).
 // NOTE: feedCache/favorites are top-level const/let in app.js — they

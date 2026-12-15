@@ -24,8 +24,8 @@
        script in <head> stalls the whole Mini App. -->
   <script src="telegram-web-app.js"></script>
   <script src="hls.min.js"></script>
-  <script src="data.js?v=38"></script>
-  <link rel="stylesheet" href="styles.css?v=38">
+  <script src="data.js?v=39"></script>
+  <link rel="stylesheet" href="styles.css?v=39">
 </head>
 <body>
   <div class="app">
@@ -138,6 +138,16 @@
     <section class="controls">
       <input type="search" id="search" dir="auto" placeholder="جستجوی شبکه…" aria-label="جستجوی شبکه" autocomplete="off">
       <div class="chips" id="chips"></div>
+      <div class="adv-panel" id="advPanel" hidden>
+        <div class="adv-title" id="advTitle">فیلتر پیشرفته</div>
+        <label class="adv-row"><span id="advCountryLbl">کشور</span><select id="advCountry"></select></label>
+        <label class="adv-row"><span id="advContentLbl">محتوا</span><select id="advContent"></select></label>
+        <label class="adv-row"><span id="advLangLbl">زبان</span><select id="advLang"></select></label>
+        <div class="adv-actions">
+          <button type="button" class="chip active" id="advApply">نمایش</button>
+          <button type="button" class="chip" id="advClear">پاک کردن</button>
+        </div>
+      </div>
     </section>
 
     <main>
@@ -155,9 +165,9 @@
       <button type="button" class="install-modal-close" id="installModalClose"></button>
     </div>
   </div>
-  <script src="mp4-muxer.js?v=38"></script>
-  <script src="rec-mp4.js?v=38"></script>
-  <script src="app.js?v=38"></script>
+  <script src="mp4-muxer.js?v=39"></script>
+  <script src="rec-mp4.js?v=39"></script>
+  <script src="app.js?v=39"></script>
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('sw.js').catch(function () {});

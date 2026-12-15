@@ -94,6 +94,15 @@ function sendEvent(name) {
 
 const I18N = {
   fa: {
+    advBtn: 'فیلتر پیشرفته',
+    advTitle: 'فیلتر پیشرفته',
+    advCountry: 'کشور',
+    advContent: 'محتوا',
+    advLang: 'زبان',
+    advAny: 'همه',
+    advApply: 'نمایش',
+    advClear: 'پاک کردن',
+    advNeedOne: 'حداقل یکی از کشور، محتوا یا زبان را انتخاب کن',
     brandTitle: 'ماهواره آنلاین',
     brandSub: 'پخش زنده‌ی شبکه‌های ماهواره‌ای، بدون دیش',
     idleText: 'برای تماشا، یه شبکه رو انتخاب کن',
@@ -172,6 +181,15 @@ const I18N = {
     installClose: 'باشه',
   },
   en: {
+    advBtn: 'Advanced filter',
+    advTitle: 'Advanced filter',
+    advCountry: 'Country',
+    advContent: 'Content',
+    advLang: 'Language',
+    advAny: 'Any',
+    advApply: 'Show',
+    advClear: 'Clear',
+    advNeedOne: 'Pick at least a country, content or language',
     brandTitle: 'Mahvareh Online',
     brandSub: 'Live satellite TV channels, no dish',
     idleText: 'Pick a channel to watch',
@@ -250,6 +268,15 @@ const I18N = {
     installClose: 'Got it',
   },
   zh: {
+    advBtn: '高级筛选',
+    advTitle: '高级筛选',
+    advCountry: '国家',
+    advContent: '内容',
+    advLang: '语言',
+    advAny: '全部',
+    advApply: '显示',
+    advClear: '清除',
+    advNeedOne: '请至少选择国家、内容或语言之一',
     brandTitle: '卫星在线',
     brandSub: '卫星电视频道直播，无需卫星锅',
     idleText: '选择一个频道开始观看',
@@ -328,6 +355,15 @@ const I18N = {
     installClose: '知道了',
   },
   ar: {
+    advBtn: 'تصفية متقدمة',
+    advTitle: 'تصفية متقدمة',
+    advCountry: 'الدولة',
+    advContent: 'المحتوى',
+    advLang: 'اللغة',
+    advAny: 'الكل',
+    advApply: 'عرض',
+    advClear: 'مسح',
+    advNeedOne: 'اختر دولة أو محتوى أو لغة على الأقل',
     brandTitle: 'البث الفضائي عبر الإنترنت',
     brandSub: 'قنوات فضائية مباشرة، بدون طبق',
     idleText: 'اختر قناة للمشاهدة',
@@ -406,6 +442,15 @@ const I18N = {
     installClose: 'حسنًا',
   },
   ru: {
+    advBtn: 'Расширенный фильтр',
+    advTitle: 'Расширенный фильтр',
+    advCountry: 'Страна',
+    advContent: 'Контент',
+    advLang: 'Язык',
+    advAny: 'Все',
+    advApply: 'Показать',
+    advClear: 'Сбросить',
+    advNeedOne: 'Выберите хотя бы страну, контент или язык',
     brandTitle: 'Спутник онлайн',
     brandSub: 'Спутниковые каналы в прямом эфире, без антенны',
     idleText: 'Выберите канал для просмотра',
@@ -949,15 +994,171 @@ function feedList() {
   }));
 }
 
+// --- Category order + advanced filter (fork, 2026-12-15, Amir) ---
+// Chips: Favorites, Iran, Movies, Entertainment, News, then the rest
+// in catalog order. The advanced filter combines country + content +
+// language: each chosen axis is one iptv-org playlist, and the result
+// is the intersection of their stream URLs (e.g. US + news + English).
+const CHIP_PRIORITY = ['fas', 'movies', 'entertainment', 'news'];
+const IPTV = 'https://iptv-org.github.io/iptv/';
+const ADV_CONTENT = [
+  ['news', 'خبری', 'News'], ['movies', 'فیلم', 'Movies'], ['entertainment', 'سرگرمی', 'Entertainment'],
+  ['series', 'سریال', 'Series'], ['sports', 'ورزشی', 'Sports'], ['music', 'موسیقی', 'Music'],
+  ['kids', 'کودک', 'Kids'], ['documentary', 'مستند', 'Documentary'], ['comedy', 'کمدی', 'Comedy'],
+  ['general', 'عمومی', 'General'], ['culture', 'فرهنگی', 'Culture'], ['education', 'آموزشی', 'Education'],
+  ['religious', 'مذهبی', 'Religious'], ['business', 'اقتصادی', 'Business'], ['cooking', 'آشپزی', 'Cooking'],
+  ['travel', 'سفر', 'Travel'], ['science', 'علمی', 'Science'], ['lifestyle', 'سبک زندگی', 'Lifestyle'],
+];
+const ADV_LANGS = [
+  ['fas', 'فارسی', 'Persian'], ['eng', 'انگلیسی', 'English'], ['ara', 'عربی', 'Arabic'],
+  ['tur', 'ترکی', 'Turkish'], ['fra', 'فرانسوی', 'French'], ['deu', 'آلمانی', 'German'],
+  ['spa', 'اسپانیایی', 'Spanish'], ['rus', 'روسی', 'Russian'], ['zho', 'چینی', 'Chinese'],
+  ['hin', 'هندی', 'Hindi'], ['urd', 'اردو', 'Urdu'], ['pus', 'پشتو', 'Pashto'],
+  ['kur', 'کردی', 'Kurdish'], ['aze', 'آذری', 'Azerbaijani'], ['ita', 'ایتالیایی', 'Italian'],
+  ['por', 'پرتغالی', 'Portuguese'], ['jpn', 'ژاپنی', 'Japanese'], ['kor', 'کره‌ای', 'Korean'],
+];
+let advSel = { country: '', content: '', language: '' };
+
+function orderedFeedList() {
+  const list = feedList();
+  const head = [];
+  CHIP_PRIORITY.forEach((k) => { const f = list.find((x) => x.key === k); if (f) head.push(f); });
+  return head.concat(list.filter((x) => !CHIP_PRIORITY.includes(x.key)));
+}
+
+function advCountryOptions() {
+  // Country feeds = every catalog feed backed by an iptv-org country
+  // playlist, plus Iran (its own feed is multi-source, so the filter
+  // uses iptv-org's countries/ir.m3u).
+  const out = [['ir', S('fasLabel')]];
+  Object.keys(FEEDS).forEach((k) => {
+    const d = FEEDS[k];
+    const m = d && d.url && d.url.match(/\/countries\/([a-z]+)\.m3u$/);
+    if (m) out.push([m[1], d.label]);
+  });
+  return out;
+}
+
+function advLabel() {
+  const parts = [];
+  if (advSel.country) { const c = advCountryOptions().find((x) => x[0] === advSel.country); if (c) parts.push(c[1]); }
+  if (advSel.content) { const c = ADV_CONTENT.find((x) => x[0] === advSel.content); if (c) parts.push(lang === 'fa' ? c[1] : c[2]); }
+  if (advSel.language) { const c = ADV_LANGS.find((x) => x[0] === advSel.language); if (c) parts.push(lang === 'fa' ? c[1] : c[2]); }
+  return parts.join(' · ');
+}
+
+async function fetchAdvRows() {
+  const urls = [];
+  if (advSel.country) urls.push(IPTV + 'countries/' + advSel.country + '.m3u');
+  if (advSel.content) urls.push(IPTV + 'categories/' + advSel.content + '.m3u');
+  if (advSel.language) urls.push(IPTV + 'languages/' + advSel.language + '.m3u');
+  const lists = await Promise.all(urls.map(async (u) => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 15000);
+    try {
+      const res = await fetch(u, { signal: ctrl.signal });
+      if (!res.ok) throw new Error('playlist fetch failed: ' + res.status);
+      return filterSourceRows(parseM3u(await res.text()), 'adv', 'adv');
+    } finally { clearTimeout(timer); }
+  }));
+  if (!lists.length) return [];
+  const sets = lists.slice(1).map((l) => new Set(l.map((r) => r.url)));
+  const seen = new Set();
+  const rows = lists[0].filter((r) => {
+    if (seen.has(r.url) || !sets.every((s) => s.has(r.url))) return false;
+    seen.add(r.url);
+    return true;
+  });
+  rows.sort((a, b) => a.name.localeCompare(b.name, lang));
+  return rows;
+}
+
+function fillAdvSelect(sel, opts, value) {
+  sel.innerHTML = '';
+  const any = document.createElement('option');
+  any.value = ''; any.textContent = S('advAny');
+  sel.appendChild(any);
+  opts.forEach(([v, fa, en]) => {
+    const o = document.createElement('option');
+    o.value = v; o.textContent = en === undefined ? fa : (lang === 'fa' ? fa : en);
+    sel.appendChild(o);
+  });
+  sel.value = value || '';
+}
+
+function openAdvPanel() {
+  const panel = document.getElementById('advPanel');
+  if (!panel) return;
+  if (!panel.hidden) { panel.hidden = true; return; }
+  document.getElementById('advTitle').textContent = S('advTitle');
+  document.getElementById('advCountryLbl').textContent = S('advCountry');
+  document.getElementById('advContentLbl').textContent = S('advContent');
+  document.getElementById('advLangLbl').textContent = S('advLang');
+  document.getElementById('advApply').textContent = S('advApply');
+  document.getElementById('advClear').textContent = S('advClear');
+  fillAdvSelect(document.getElementById('advCountry'), advCountryOptions(), advSel.country);
+  fillAdvSelect(document.getElementById('advContent'), ADV_CONTENT, advSel.content);
+  fillAdvSelect(document.getElementById('advLang'), ADV_LANGS, advSel.language);
+  panel.hidden = false;
+}
+
+function applyAdvFilter() {
+  const sel = {
+    country: document.getElementById('advCountry').value,
+    content: document.getElementById('advContent').value,
+    language: document.getElementById('advLang').value,
+  };
+  if (!sel.country && !sel.content && !sel.language) { setStatus(S('advNeedOne'), true); return; }
+  advSel = sel;
+  document.getElementById('advPanel').hidden = true;
+  currentFeed = 'adv';
+  searchEl.value = '';
+  query = '';
+  clearTimeout(searchTimer);
+  searchSeq++;
+  allResults = [];
+  renderChips();
+  loadFeed();
+}
+
+function clearAdvFilter() {
+  advSel = { country: '', content: '', language: '' };
+  ['advCountry', 'advContent', 'advLang'].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ''; });
+  document.getElementById('advPanel').hidden = true;
+  if (currentFeed === 'adv') { currentFeed = 'fas'; renderChips(); loadFeed(); }
+}
+
+(() => {
+  const a = document.getElementById('advApply');
+  const c = document.getElementById('advClear');
+  if (a) a.addEventListener('click', applyAdvFilter);
+  if (c) c.addEventListener('click', clearAdvFilter);
+})();
+
 function renderChips() {
   chipsEl.innerHTML = '';
-  const all = [{ key: 'fav', label: S('favChip') }].concat(feedList());
+  // Advanced filter button first, then Favorites, Iran, Movies,
+  // Entertainment, News and the rest (orderedFeedList).
+  const adv = document.createElement('button');
+  adv.type = 'button';
+  adv.className = 'chip adv-chip' + (currentFeed === 'adv' ? ' active' : '');
+  adv.setAttribute('aria-label', S('advBtn'));
+  adv.title = S('advBtn');
+  adv.innerHTML = '<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>';
+  const advText = document.createElement('span');
+  advText.textContent = currentFeed === 'adv' && advLabel() ? advLabel() : S('advBtn');
+  adv.appendChild(advText);
+  adv.addEventListener('click', openAdvPanel);
+  chipsEl.appendChild(adv);
+  const all = [{ key: 'fav', label: S('favChip') }].concat(orderedFeedList());
   all.forEach((f) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'chip' + (currentFeed === f.key ? ' active' : '');
     b.textContent = f.label;
     b.addEventListener('click', () => {
+      const ap = document.getElementById('advPanel');
+      if (ap) ap.hidden = true;
       currentFeed = f.key;
       searchEl.value = '';
       query = '';
@@ -4738,6 +4939,17 @@ async function loadFeed() {
       feedTotal = channels.length;
       feedPhase = 'ready';
       setStatus(channels.length ? '' : S('noFav'));
+      renderList();
+      return;
+    }
+    if (currentFeed === 'adv') {
+      feedPhase = 'loading';
+      channels = [];
+      renderList();
+      channels = visibleRows(await fetchAdvRows());
+      feedTotal = channels.length;
+      feedPhase = 'ready';
+      setStatus(channels.length ? '' : S('noChannels'));
       renderList();
       return;
     }

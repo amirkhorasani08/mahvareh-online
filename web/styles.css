@@ -347,3 +347,13 @@ video, .idle-overlay, .audio-overlay { border-radius: 19px; }
 .audio-eq i { background: linear-gradient(180deg, #67e8f9, #a78bfa); }
 .status.error { color: #fda4af; }
 .rec-btn { direction: ltr; unicode-bidi: isolate; }
+
+/* Advanced filter (fork, 2026-12-15): country + content + language. */
+.adv-chip { display: inline-flex; align-items: center; gap: 6px; }
+.adv-chip .btn-icon { width: 16px; height: 16px; }
+.adv-panel { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--border, rgba(255,255,255,.14)); border-radius: 14px; background: var(--surface); display: flex; flex-direction: column; gap: 8px; }
+.adv-panel[hidden] { display: none; }
+.adv-title { font-weight: 800; font-size: 14px; }
+.adv-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; }
+.adv-row select { flex: 1 1 auto; max-width: 70%; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-family: inherit; font-size: 14px; }
+.adv-actions { display: flex; gap: 8px; justify-content: flex-end; }
