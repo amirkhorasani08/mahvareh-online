@@ -10,6 +10,7 @@
 | --- | --- |
 | 📱 گوشی و تبلت اندروید (APK) | [online-satellite.apk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite.apk) |
 | 📺 اندروید TV، گوگل TV، شیائومی Mi Box، فایر TV (APK) | [online-satellite-tv.apk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite-tv.apk) |
+| 🤖 ربات تلگرام (Mini App) | [@online_sat_bot](https://t.me/online_sat_bot) |
 | 🌐 وب‌اپ (نصب روی هر گوشی و کامپیوتر) | [https://amirkhorasani08.github.io/online-satellite/app/](https://amirkhorasani08.github.io/online-satellite/app/) |
 | 🖥️ وب‌اپ تلویزیون (مرورگر تلویزیون هوشمند) | [https://amirkhorasani08.github.io/online-satellite/tv/](https://amirkhorasani08.github.io/online-satellite/tv/) |
 

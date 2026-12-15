@@ -10,6 +10,7 @@
 | --- | --- |
 | 📱 Android phone and tablet (APK) | [online-satellite.apk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite.apk) |
 | 📺 Android TV, Google TV, Mi Box, Fire TV (APK) | [online-satellite-tv.apk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite-tv.apk) |
+| 🤖 Telegram bot (Mini App) | [@online_sat_bot](https://t.me/online_sat_bot) |
 | 🌐 Web app (install on any phone or PC) | [https://amirkhorasani08.github.io/online-satellite/app/](https://amirkhorasani08.github.io/online-satellite/app/) |
 | 🖥️ TV web app (smart TV browser) | [https://amirkhorasani08.github.io/online-satellite/tv/](https://amirkhorasani08.github.io/online-satellite/tv/) |
 

@@ -23,6 +23,7 @@
 | 📱 تطبيق أندرويد | [online-satellite.apk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite.apk) |
 | 📺 تطبيق أندرويد TV | [online-satellite-tv.apk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite-tv.apk) |
 | 📺 تطبيق تلفزيون LG (webOS) | [online-satellite-webos.ipk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite-webos.ipk) — [دليل التثبيت](#-التثبيت-على-تلفزيون-lg-webos) |
+| 🤖 بوت تيليجرام (Mini App) | [@online_sat_bot](https://t.me/online_sat_bot) |
 | 🌐 تطبيق الويب للهاتف (PWA) | [https://amirkhorasani08.github.io/online-satellite/app/](https://amirkhorasani08.github.io/online-satellite/app/) |
 | 🖥️ تطبيق الويب للتلفزيون (LG / سامسونج) | [https://amirkhorasani08.github.io/online-satellite/tv/](https://amirkhorasani08.github.io/online-satellite/tv/) |
 

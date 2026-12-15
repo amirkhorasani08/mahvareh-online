@@ -10,6 +10,7 @@
 | --- | --- |
 | 📱 هاتف وتابلت أندرويد (APK) | [online-satellite.apk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite.apk) |
 | 📺 أندرويد TV وGoogle TV وMi Box وFire TV (APK) | [online-satellite-tv.apk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite-tv.apk) |
+| 🤖 بوت تيليجرام (Mini App) | [@online_sat_bot](https://t.me/online_sat_bot) |
 | 🌐 تطبيق الويب (يُثبَّت على أي هاتف أو حاسوب) | [https://amirkhorasani08.github.io/online-satellite/app/](https://amirkhorasani08.github.io/online-satellite/app/) |
 | 🖥️ تطبيق الويب للتلفاز (متصفح التلفاز الذكي) | [https://amirkhorasani08.github.io/online-satellite/tv/](https://amirkhorasani08.github.io/online-satellite/tv/) |
 

@@ -23,6 +23,7 @@
 | 📱 اپ اندروید | [online-satellite.apk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite.apk) |
 | 📺 اپ اندروید تی‌وی | [online-satellite-tv.apk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite-tv.apk) |
 | 📺 اپ تلویزیون ال‌جی (webOS) | [online-satellite-webos.ipk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite-webos.ipk) — [راهنمای نصب](#-نصب-روی-تلویزیون-lg-webos) |
+| 🤖 ربات تلگرام (Mini App) | [@online_sat_bot](https://t.me/online_sat_bot) |
 | 🌐 وب‌اپ گوشی (PWA) | [https://amirkhorasani08.github.io/online-satellite/app/](https://amirkhorasani08.github.io/online-satellite/app/) |
 | 🖥️ وب‌اپ تلویزیون (LG / سامسونگ / مرورگر تی‌وی) | [https://amirkhorasani08.github.io/online-satellite/tv/](https://amirkhorasani08.github.io/online-satellite/tv/) |
 

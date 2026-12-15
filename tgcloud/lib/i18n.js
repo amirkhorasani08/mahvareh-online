@@ -359,7 +359,9 @@ export function t(key, lang) {
 }
 
 // Mini App URL — live since the first deploy (2026-11-25).
-export const MINI_APP_URL = 'https://app9110256990.tgcloud.ai/';
+// Fork: the Mini App is served from this fork's GitHub Pages (same
+// files as dist/; Pages loads in Iran where tgcloud.ai often does not).
+export const MINI_APP_URL = 'https://amirkhorasani08.github.io/online-satellite/app/';
 
 // The language picker: one button per language, in its own name.
 export function languagePickerKeyboard() {

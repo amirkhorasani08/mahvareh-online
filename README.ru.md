@@ -21,6 +21,7 @@
 | 📱 Приложение для Android | [online-satellite.apk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite.apk) |
 | 📺 Приложение для Android TV | [online-satellite-tv.apk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite-tv.apk) |
 | 📺 Приложение для LG TV (webOS) | [online-satellite-webos.ipk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite-webos.ipk) — [инструкция](#-установка-на-телевизор-lg-webos) |
+| 🤖 Telegram-бот (Mini App) | [@online_sat_bot](https://t.me/online_sat_bot) |
 | 🌐 Веб-приложение для телефона (PWA) | [https://amirkhorasani08.github.io/online-satellite/app/](https://amirkhorasani08.github.io/online-satellite/app/) |
 | 🖥️ Веб-приложение для ТВ (LG / Samsung / ТВ-браузер) | [https://amirkhorasani08.github.io/online-satellite/tv/](https://amirkhorasani08.github.io/online-satellite/tv/) |
 
