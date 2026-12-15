@@ -22,8 +22,44 @@
 | --- | --- |
 | 📱 تطبيق أندرويد | [online-satellite.apk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite.apk) |
 | 📺 تطبيق أندرويد TV | [online-satellite-tv.apk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite-tv.apk) |
+| 📺 تطبيق تلفزيون LG (webOS) | [online-satellite-webos.ipk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite-webos.ipk) — [دليل التثبيت](#-التثبيت-على-تلفزيون-lg-webos) |
 | 🌐 تطبيق الويب للهاتف (PWA) | [https://amirkhorasani08.github.io/online-satellite/app/](https://amirkhorasani08.github.io/online-satellite/app/) |
 | 🖥️ تطبيق الويب للتلفزيون (LG / سامسونج) | [https://amirkhorasani08.github.io/online-satellite/tv/](https://amirkhorasani08.github.io/online-satellite/tv/) |
+
+## 📺 التثبيت على تلفزيون LG (webOS)
+
+ملف التثبيت: [online-satellite-webos.ipk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite-webos.ipk). بعد التثبيت يظهر التطبيق في قائمة تطبيقات التلفزيون، ويجلب قوائم القنوات والإصلاحات من الموقع تلقائياً، فلا حاجة لإعادة التثبيت عند كل تحديث. لا تسمح LG للمستخدم العادي بتثبيت الملفات من USB، لذا استخدم إحدى الطريقتين:
+
+### الطريقة 1: وضع المطوّر Developer Mode (بدون روت، لكل الطرازات)
+1. أنشئ حساباً مجانياً على [webostv.developer.lge.com](https://webostv.developer.lge.com).
+2. على التلفزيون ثبّت تطبيق **Developer Mode** من LG Content Store، وسجّل الدخول بالحساب نفسه، وفعّل **Dev Mode Status** ثم أعد تشغيل التلفزيون. بعدها فعّل **Key Server** ودوّن عنوان IP وعبارة Passphrase الظاهرين.
+3. على حاسوب (ويندوز/ماك/لينكس) مثبّت عليه Node.js نفّذ الأوامر التالية (استبدل `TV_IP`، وأدخل عبارة Passphrase المكوّنة من ستة أحرف عند الطلب):
+
+```sh
+npm install -g @webos-tools/cli
+ares-setup-device --add tv --info "host=TV_IP" --info "port=9922" --info "username=prisoner"
+ares-novacom --device tv --getkey      # PASSPHRASE
+curl -L -o online-satellite-webos.ipk https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite-webos.ipk
+ares-install --device tv online-satellite-webos.ipk
+```
+
+4. مهم: لوضع المطوّر مؤقّت. اضغط **Extend** في تطبيق Developer Mode قبل انتهائه، وإلا تُحذف التطبيقات المثبّتة.
+5. تفضّل واجهة رسومية؟ برنامج [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop) يقوم بالمهمة نفسها ببضع نقرات.
+
+### الطريقة 2: Homebrew Channel (تلفزيون مُروَّت)
+1. يجب أن يكون التلفزيون مُروَّتاً ومثبّتاً عليه Homebrew Channel. تحقّق من توافق الطراز والإصدار على [cani.rootmy.tv](https://cani.rootmy.tv).
+2. فعّل **SSH Server** من إعدادات Homebrew Channel.
+3. اتصل بالتلفزيون عبر SSH من الحاسوب (كلمة المرور الافتراضية: `alpine`) ونفّذ:
+
+```sh
+ssh root@TV_IP
+curl -L -o /tmp/os.ipk https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite-webos.ipk
+luna-send-pub -i 'luna://com.webos.appInstallService/dev/install' '{"id":"com.ares.defaultName","ipkUrl":"/tmp/os.ipk","subscribe":true}'
+```
+
+4. لا يوجد مؤقّت لوضع المطوّر على التلفزيون المُروَّت، فيبقى التطبيق مثبّتاً.
+
+> بدون تثبيت: افتح متصفح التلفزيون واذهب إلى [amirkhorasani08.github.io/online-satellite/tv/](https://amirkhorasani08.github.io/online-satellite/tv/).
 
 ## ✨ المميزات
 

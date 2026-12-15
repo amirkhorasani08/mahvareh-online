@@ -20,8 +20,44 @@
 | --- | --- |
 | 📱 App Android | [online-satellite.apk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite.apk) |
 | 📺 App Android TV | [online-satellite-tv.apk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite-tv.apk) |
+| 📺 App para TV LG (webOS) | [online-satellite-webos.ipk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite-webos.ipk) — [guía de instalación](#-instalar-en-tv-lg-webos) |
 | 🌐 App web para móvil (PWA) | [https://amirkhorasani08.github.io/online-satellite/app/](https://amirkhorasani08.github.io/online-satellite/app/) |
 | 🖥️ App web para TV (LG / Samsung / navegador de TV) | [https://amirkhorasani08.github.io/online-satellite/tv/](https://amirkhorasani08.github.io/online-satellite/tv/) |
+
+## 📺 Instalar en TV LG (webOS)
+
+Paquete: [online-satellite-webos.ipk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite-webos.ipk). Tras instalarla, la app aparece en la lista de apps del televisor y descarga sola las listas de canales y correcciones desde el sitio, así que no hace falta reinstalar para actualizar. LG no permite a usuarios normales instalar archivos desde USB, así que usa uno de estos dos métodos:
+
+### Método 1: Developer Mode (sin root, todos los modelos)
+1. Crea una cuenta gratuita en [webostv.developer.lge.com](https://webostv.developer.lge.com).
+2. En el TV, instala la app **Developer Mode** desde LG Content Store, inicia sesión con esa cuenta, activa **Dev Mode Status** y reinicia el TV. Luego activa **Key Server** y anota la IP y la Passphrase que muestra.
+3. En un ordenador (Windows/macOS/Linux) con Node.js, ejecuta (cambia `TV_IP`; escribe la Passphrase de seis caracteres cuando la pida):
+
+```sh
+npm install -g @webos-tools/cli
+ares-setup-device --add tv --info "host=TV_IP" --info "port=9922" --info "username=prisoner"
+ares-novacom --device tv --getkey      # PASSPHRASE
+curl -L -o online-satellite-webos.ipk https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite-webos.ipk
+ares-install --device tv online-satellite-webos.ipk
+```
+
+4. Importante: Developer Mode tiene un temporizador. Pulsa **Extend** en la app Developer Mode antes de que se agote, o se borrarán las apps instaladas.
+5. ¿Prefieres una interfaz gráfica? [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop) hace lo mismo en pocos clics.
+
+### Método 2: Homebrew Channel (TV rooteado)
+1. El TV debe estar rooteado y tener Homebrew Channel instalado. Comprueba tu modelo y firmware en [cani.rootmy.tv](https://cani.rootmy.tv).
+2. En los ajustes de Homebrew Channel, activa **SSH Server**.
+3. Conéctate por SSH al TV desde un ordenador (contraseña por defecto: `alpine`) y ejecuta:
+
+```sh
+ssh root@TV_IP
+curl -L -o /tmp/os.ipk https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite-webos.ipk
+luna-send-pub -i 'luna://com.webos.appInstallService/dev/install' '{"id":"com.ares.defaultName","ipkUrl":"/tmp/os.ipk","subscribe":true}'
+```
+
+4. Un TV rooteado no tiene temporizador de Developer Mode, así que la app se queda instalada.
+
+> Sin instalar: abre el navegador del TV y ve a [amirkhorasani08.github.io/online-satellite/tv/](https://amirkhorasani08.github.io/online-satellite/tv/).
 
 ## ✨ Funciones
 

@@ -30,4 +30,7 @@
 2. اسمح بـ *تثبيت التطبيقات غير المعروفة* ثم افتح الملف.
 3. ستجد **ماهواره آنلاین TV** في واجهة التلفاز.
 
+## التثبيت على تلفزيون LG (webOS)
+نزّل [online-satellite-webos.ipk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite-webos.ipk) وثبّته عبر Developer Mode (بدون روت) أو Homebrew Channel (تلفزيون مُروَّت). الدليل خطوة بخطوة: [README.ar.md](README.ar.md#-التثبيت-على-تلفزيون-lg-webos).
+
 **كلمات مفتاحية:** بث مباشر للقنوات الفضائية، مشاهدة التلفاز بدون صحن، مشغل IPTV، تطبيق أندرويد TV، قنوات عربية مباشرة

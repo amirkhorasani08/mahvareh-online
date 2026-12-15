@@ -829,6 +829,13 @@ function onKey(e) {
     if (playerOpen && isFullscreen()) { exitFullscreen(); if (e.preventDefault) e.preventDefault(); }
     else if (playerOpen) { exitPlayer(); if (e.preventDefault) e.preventDefault(); }
     else if (searchQuery) { clearSearch(); if (e.preventDefault) e.preventDefault(); }
+    // LG webOS app (webos-app/, disableBackHistoryAPI): Back on the
+    // home grid closes the app, like any native TV app.
+    else if (/Web0S|webOS/i.test(navigator.userAgent || '') && /[?&]webos=1/.test(location.search || '')) {
+      if (window.webOS && typeof window.webOS.platformBack === 'function') window.webOS.platformBack();
+      else window.close();
+      if (e.preventDefault) e.preventDefault();
+    }
   }
 }
 

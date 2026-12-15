@@ -1,4 +1,4 @@
-name: Attach APKs to release
+name: Attach APKs and webOS IPK to release
 on:
   release:
     types: [published]
@@ -9,6 +9,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: gh release upload "${{ github.event.release.tag_name }}" release-apks/*.apk --clobber
+      - run: gh release upload "${{ github.event.release.tag_name }}" release-apks/*.apk release-apks/*.ipk --clobber
         env:
           GH_TOKEN: ${{ github.token }}

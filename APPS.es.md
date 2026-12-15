@@ -30,4 +30,7 @@
 2. Permite *Instalar apps desconocidas* y abre el APK.
 3. Busca **ماهواره آنلاین TV** en el launcher de la TV.
 
+## Instalar en TV LG (webOS)
+Descarga [online-satellite-webos.ipk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite-webos.ipk) e instálalo con Developer Mode (sin root) o Homebrew Channel (TV rooteado). Guía paso a paso: [README.es.md](README.es.md#-instalar-en-tv-lg-webos).
+
 **Palabras clave:** TV satelital en vivo, ver TV sin parabólica, reproductor IPTV, app Android TV, TV persa en vivo

@@ -22,8 +22,44 @@
 | --- | --- |
 | 📱 اپ اندروید | [online-satellite.apk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite.apk) |
 | 📺 اپ اندروید تی‌وی | [online-satellite-tv.apk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite-tv.apk) |
+| 📺 اپ تلویزیون ال‌جی (webOS) | [online-satellite-webos.ipk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite-webos.ipk) — [راهنمای نصب](#-نصب-روی-تلویزیون-lg-webos) |
 | 🌐 وب‌اپ گوشی (PWA) | [https://amirkhorasani08.github.io/online-satellite/app/](https://amirkhorasani08.github.io/online-satellite/app/) |
 | 🖥️ وب‌اپ تلویزیون (LG / سامسونگ / مرورگر تی‌وی) | [https://amirkhorasani08.github.io/online-satellite/tv/](https://amirkhorasani08.github.io/online-satellite/tv/) |
+
+## 📺 نصب روی تلویزیون LG (webOS)
+
+فایل نصبی: [online-satellite-webos.ipk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite-webos.ipk). اپ بعد از نصب در منوی اپ‌های تلویزیون نشان داده می‌شود و فهرست شبکه‌ها و اصلاحات را خودش از سایت می‌گیرد؛ برای هر به‌روزرسانی لازم نیست دوباره نصب کنی. ال‌جی نصب فایل از USB را برای کاربر عادی نمی‌پذیرد، پس یکی از این دو روش لازم است:
+
+### روش ۱: Developer Mode (بدون روت، برای همه‌ی مدل‌ها)
+1. در [webostv.developer.lge.com](https://webostv.developer.lge.com) یک حساب رایگان بساز.
+2. روی تلویزیون از LG Content Store اپ **Developer Mode** را نصب کن، با همان حساب وارد شو، **Dev Mode Status** را روشن کن و تلویزیون را ری‌استارت کن. بعد **Key Server** را روشن کن و IP و Passphrase نمایش‌داده‌شده را یادداشت کن.
+3. روی کامپیوتر (ویندوز/مک/لینوکس) با Node.js نصب‌شده، این دستورها را اجرا کن (`TV_IP` را با IP تلویزیون عوض کن و وقتی Passphrase خواست، همان شش حرف را بزن):
+
+```sh
+npm install -g @webos-tools/cli
+ares-setup-device --add tv --info "host=TV_IP" --info "port=9922" --info "username=prisoner"
+ares-novacom --device tv --getkey      # PASSPHRASE
+curl -L -o online-satellite-webos.ipk https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite-webos.ipk
+ares-install --device tv online-satellite-webos.ipk
+```
+
+4. نکته‌ی مهم: Developer Mode تایمر دارد. قبل از تمام شدن زمان، در اپ Developer Mode دکمه‌ی **Extend** را بزن؛ وگرنه اپ‌های نصب‌شده پاک می‌شوند.
+5. اگر خط فرمان نمی‌خواهی، برنامه‌ی گرافیکی [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop) همین کار را با چند کلیک انجام می‌دهد.
+
+### روش ۲: Homebrew Channel (تلویزیون روت‌شده)
+1. باید تلویزیونت روت شده باشد و Homebrew Channel رویش نصب باشد. سازگاری مدل و نسخه‌ی نرم‌افزارت را در [cani.rootmy.tv](https://cani.rootmy.tv) ببین.
+2. در تنظیمات Homebrew Channel گزینه‌ی **SSH Server** را روشن کن.
+3. از کامپیوتر به تلویزیون SSH بزن (رمز پیش‌فرض: `alpine`) و اجرا کن:
+
+```sh
+ssh root@TV_IP
+curl -L -o /tmp/os.ipk https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite-webos.ipk
+luna-send-pub -i 'luna://com.webos.appInstallService/dev/install' '{"id":"com.ares.defaultName","ipkUrl":"/tmp/os.ipk","subscribe":true}'
+```
+
+4. روی تلویزیون روت‌شده تایمر Developer Mode وجود ندارد و اپ می‌ماند.
+
+> بدون نصب: مرورگر تلویزیون را باز کن و به [amirkhorasani08.github.io/online-satellite/tv/](https://amirkhorasani08.github.io/online-satellite/tv/) برو.
 
 ## ✨ امکانات
 

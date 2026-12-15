@@ -30,4 +30,7 @@
 2. Allow *Install unknown apps* for that app, then open the APK.
 3. Find **ماهواره آنلاین TV** in the TV launcher.
 
+## Install on LG TV (webOS)
+Download [online-satellite-webos.ipk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite-webos.ipk) and install it with Developer Mode (no root) or Homebrew Channel (rooted TV). Step-by-step guide: [README.en.md](README.en.md#-install-on-lg-tv-webos).
+
 **Keywords:** live satellite TV, Persian TV online, IPTV player, Android TV app, watch TV without dish, ماهواره آنلاین, تلویزیون زنده

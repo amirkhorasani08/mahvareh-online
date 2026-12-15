@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mahvareh Online</title>
+<style>
+  html,body{margin:0;height:100%;background:#0d0d0f;color:#eee;font:28px/1.6 sans-serif}
+  #msg{display:none;height:100%;align-items:center;justify-content:center;text-align:center;flex-direction:column}
+  button{font:inherit;padding:.4em 1.4em;margin-top:1em;border-radius:.4em;border:3px solid #fff;background:#222;color:#fff}
+  button:focus{background:#e50914;outline:none}
+</style>
+</head>
+<body>
+<!-- webOS launcher: the TV UI lives on GitHub Pages (same as the
+     Android TV app), so channel lists and fixes arrive without
+     reinstalling. This page only forwards there, or shows a retry
+     screen when the TV is offline. -->
+<div id="msg">
+  <div>اتصال به اینترنت برقرار نیست.</div>
+  <div style="font-size:22px;opacity:.7">No internet connection.</div>
+  <button id="retry">تلاش دوباره / Retry</button>
+</div>
+<script>
+  var APP_URL = 'https://amirkhorasani08.github.io/online-satellite/tv/?webos=1';
+  function go() { window.location.replace(APP_URL); }
+  function offline() {
+    document.getElementById('msg').style.display = 'flex';
+    document.getElementById('retry').focus();
+  }
+  document.getElementById('retry').onclick = function () {
+    if (navigator.onLine === false) return;
+    go();
+  };
+  document.addEventListener('keydown', function (e) {
+    if (e.keyCode === 461 || e.keyCode === 27) window.close();
+    if (e.keyCode === 13) document.getElementById('retry').click();
+  });
+  if (navigator.onLine === false) offline(); else go();
+  window.addEventListener('online', go);
+</script>
+</body>
+</html>

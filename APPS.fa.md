@@ -30,4 +30,7 @@
 2. اجازه‌ی *نصب برنامه‌های ناشناس* رو برای همون اپ بده و APK رو باز کن.
 3. **ماهواره آنلاین TV** رو توی لانچر تلویزیون پیدا کن.
 
+## نصب روی تلویزیون LG (webOS)
+فایل [online-satellite-webos.ipk](https://github.com/amirkhorasani08/online-satellite/releases/latest/download/online-satellite-webos.ipk) را دانلود کن و با Developer Mode (بدون روت) یا Homebrew Channel (تلویزیون روت‌شده) نصب کن. راهنمای قدم‌به‌قدم: [README.md](README.md#-نصب-روی-تلویزیون-lg-webos).
+
 **کلیدواژه‌ها:** ماهواره آنلاین، پخش زنده شبکه‌های ماهواره‌ای، تلویزیون زنده فارسی، تماشای ماهواره بدون دیش، اپ اندروید TV، IPTV
