@@ -1854,12 +1854,20 @@ const SRV_CAPTION_MIN_MS = 1200;
 function sttEngine() {
   try {
     const q = new URLSearchParams(location.search).get('stt');
-    if (q === 'device' || q === 'server') { try { localStorage.setItem(SRV_ENGINE_KEY, q); } catch (e) { /* in-memory */ } return q; }
-    return localStorage.getItem(SRV_ENGINE_KEY) === 'device' ? 'device' : 'server';
-  } catch (e) { return 'server'; }
+    if (q === 'device' || q === 'server' || q === 'tiny') { try { localStorage.setItem(SRV_ENGINE_KEY, q); } catch (e) { /* in-memory */ } return q; }
+    const saved = localStorage.getItem(SRV_ENGINE_KEY);
+    return saved === 'device' || saved === 'server' ? saved : 'tiny';
+  } catch (e) { return 'tiny'; }
 }
 
-function sttServerActive() { return !srvFallback && sttEngine() === 'server'; }
+// 'tiny' (default since 2026-12-15) = tinyasr streaming for same-language
+// subtitles once its model is loaded; until then, and for both translate
+// modes, the server engine runs exactly as before.
+function sttServerActive() {
+  if (srvFallback) return false;
+  const e = sttEngine();
+  return e === 'server' || e === 'tiny';
+}
 
 function srvReset() {
   srvGen++;
@@ -2034,6 +2042,176 @@ function srvFallbackToDevice(session) {
   worker.postMessage({ type: 'load' });
 }
 
+// --- Streaming on-device captions: tinyasr (fork, 2026-12-15, Amir) ---
+// tinyasr-worker.js runs tinyasr (Zipformer, INT4, WebAssembly) on the
+// live audio as it plays: words appear while they are spoken instead of
+// after each 3 s server window. Used only for same-language subtitles in
+// a language it has a model for (translation stays on the server). The
+// model (~30-36 MB) downloads in the background on the first use while
+// the server keeps captioning; once it is ready the session switches to
+// streaming by itself. Any tinyasr failure: back to the server for the
+// rest of the page's life.
+const TINY_MODELS = {
+  auto: { file: 'en-fa.tzf', langs: 'fa,en' },
+  fa: { file: 'en-fa.tzf', langs: 'fa' },
+  en: { file: 'en-fa.tzf', langs: 'en' },
+  ar: { file: 'ar.tzf', langs: 'ar' },
+  tr: { file: 'tr-az.tzf', langs: 'tr' },
+  ur: { file: 'hi-mr-ur.tzf', langs: 'ur' },
+};
+const TINY_PUSH_S = 0.25; // audio per push
+const TINY_MAX_BACKLOG_S = 4; // worker this far behind: drop new audio
+const TINY_CAPTION_WORDS = 14;
+let tinyWorker = null;
+let tinyFailed = false;
+let tinyReadyKey = '';
+let tinyLoadingKey = '';
+let tinyRaw = [];
+let tinyRawLen = 0;
+let tinyBacklog = 0; // samples (16 kHz) sent but not answered
+let tinyPushId = 0;
+let tinyWords = []; // committed words of the current caption line
+let tinyPartial = [];
+let tinyBreak = false; // end of turn: the next words start a new line
+let tinyShown = '';
+
+function tinyWanted() {
+  if (tinyFailed || srvFallback || sttEngine() !== 'tiny') return null;
+  if (subMode !== 'subtitle' || subSettings.output !== 'same') return null;
+  const m = TINY_MODELS[subSettings.lang];
+  return m ? { file: m.file, langs: m.langs, key: m.file + '|' + m.langs } : null;
+}
+
+function tinyActive() {
+  const w = tinyWanted();
+  return !!w && !!tinyWorker && tinyReadyKey === w.key;
+}
+
+function tinyResetText() {
+  tinyWords = [];
+  tinyPartial = [];
+  tinyBreak = false;
+  tinyShown = '';
+}
+
+function tinyResetAudio() {
+  tinyRaw = [];
+  tinyRawLen = 0;
+}
+
+function tinyFail() {
+  tinyFailed = true;
+  tinyReadyKey = '';
+  tinyLoadingKey = '';
+  if (tinyWorker) { try { tinyWorker.terminate(); } catch (e) { /* gone */ } }
+  tinyWorker = null;
+  tinyResetAudio();
+  tinyResetText();
+}
+
+// Starts (or switches) the model in the background; captions keep
+// coming from the server meanwhile.
+function tinyEnsure() {
+  const w = tinyWanted();
+  if (!w || tinyReadyKey === w.key || tinyLoadingKey === w.key) return;
+  if (typeof WebAssembly !== 'object' || typeof DecompressionStream !== 'function') { tinyFailed = true; return; }
+  if (!tinyWorker) {
+    try {
+      tinyWorker = new Worker('tinyasr-worker.js?v=1');
+    } catch (e) { tinyFailed = true; return; }
+    tinyWorker.onmessage = (event) => tinyOnMessage(event.data || {});
+    tinyWorker.onerror = () => tinyFail();
+  }
+  tinyReadyKey = '';
+  tinyLoadingKey = w.key;
+  tinyBacklog = 0;
+  tinyResetAudio();
+  tinyWorker.postMessage({ type: 'start', file: w.file, langs: w.langs });
+}
+
+function tinyOnMessage(msg) {
+  if (msg.type === 'ready') {
+    if (msg.key !== tinyLoadingKey) return;
+    tinyLoadingKey = '';
+    tinyReadyKey = msg.key;
+    tinyResetText();
+    // Late server windows must not overwrite streaming captions.
+    if (tinyActive()) srvReset();
+  } else if (msg.type === 'events') {
+    tinyBacklog = Math.max(0, tinyBacklog - (msg.n || 0));
+    if (tinyActive() && subState === 'on') tinyApply(msg.ev || []);
+  } else if (msg.type === 'error') {
+    tinyFail();
+  }
+}
+
+function tinyJoin(words) {
+  let out = '';
+  for (const w of words) {
+    const t = String((w && w.text) || '');
+    if (!t || t === '\n' || t === '\n\n') continue;
+    out += out && !w.join ? ' ' + t : t;
+  }
+  return out;
+}
+
+function tinyApply(events) {
+  for (const e of events) {
+    if (!e) continue;
+    if (e.type === 'commit' && Array.isArray(e.words)) {
+      if (tinyBreak) { tinyWords = []; tinyBreak = false; }
+      tinyWords = tinyWords.concat(e.words).slice(-40);
+      tinyPartial = [];
+    } else if (e.type === 'partial') {
+      tinyPartial = [].concat(e.open || [], e.tail || []);
+      if (tinyBreak && tinyPartial.length) { tinyWords = []; tinyBreak = false; }
+    } else if (e.type === 'eou' && e.p > 0.5) {
+      tinyBreak = true;
+    }
+  }
+  const text = tinyJoin(tinyWords.concat(tinyPartial).slice(-TINY_CAPTION_WORDS));
+  if (text && text !== tinyShown) {
+    tinyShown = text;
+    showCaption(text);
+  }
+}
+
+// Raw tap/segment PCM at `rate` -> 16 kHz pushes of TINY_PUSH_S.
+// Plain box average, no per-chunk gain (a streaming model needs a
+// steady level; it has its own VAD).
+function tinyFeed(chunk, rate) {
+  tinyRaw.push(chunk);
+  tinyRawLen += chunk.length;
+  if (tinyRawLen < TINY_PUSH_S * rate) return;
+  const all = new Float32Array(tinyRawLen);
+  let o = 0;
+  for (const c of tinyRaw) { all.set(c, o); o += c.length; }
+  tinyResetAudio();
+  const ratio = rate / SUB_TARGET_RATE;
+  const n = Math.floor(all.length / ratio);
+  const used = Math.floor(n * ratio);
+  if (used < all.length) { tinyRaw = [all.slice(used)]; tinyRawLen = all.length - used; }
+  if (tinyBacklog > TINY_MAX_BACKLOG_S * SUB_TARGET_RATE) return; // slow device: skip, don't lag
+  const pcm = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const a = Math.floor(i * ratio);
+    const b = Math.max(a + 1, Math.floor((i + 1) * ratio));
+    let sum = 0;
+    for (let j = a; j < b; j++) sum += all[j];
+    pcm[i] = sum / (b - a);
+  }
+  tinyBacklog += n;
+  tinyWorker.postMessage({ type: 'push', id: ++tinyPushId, n, pcm }, [pcm.buffer]);
+}
+
+// New channel / restart: fresh session, nothing carried over.
+function tinyRestartSession() {
+  tinyResetAudio();
+  tinyResetText();
+  tinyBacklog = 0;
+  if (tinyWorker && tinyReadyKey) tinyWorker.postMessage({ type: 'reset' });
+}
+
 function showCaption(text) {
   setSubtitleOverlay(text);
   if (subCaptionTimer) clearTimeout(subCaptionTimer);
@@ -2056,6 +2234,8 @@ function showTranslatedCaption(text, session) {
 
 function setSubMode(mode) {
   subMode = mode === 'translate' ? 'translate' : 'subtitle';
+  tinyRestartSession();
+  srvReset();
   trSeq++;
   trLastSource = '';
   applySubtitleSettings();
@@ -2241,6 +2421,7 @@ function stopSubtitleCapture() {
 function failSubtitles(messageKey, terminateWorker, restoreReload = true) {
   subSession++;
   srvReset();
+  tinyRestartSession();
   subState = 'error';
   subBusy = false;
   clearSubtitleTimers();
@@ -2266,6 +2447,7 @@ function stopSubtitles(restoreReload = true) {
   const wasLoading = subState === 'loading';
   subSession++;
   srvReset();
+  tinyRestartSession();
   subState = 'off';
   subBusy = false;
   clearSubtitleTimers();
@@ -2300,6 +2482,7 @@ function stopSubtitles(restoreReload = true) {
 function onSubtitleChannelChange() {
   resetSubtitleBuffer();
   srvReset();
+  tinyRestartSession();
   subSilenceSamples = 0;
   subHeardAudio = false;
   subLastVideoTime = null;
@@ -2599,6 +2782,11 @@ function handleSubtitlePcm(chunk, rateOverride, fromSegments) {
       failSubtitles('subtitleNoAudio', false);
       return;
     }
+  }
+  tinyEnsure();
+  if (tinyActive()) {
+    tinyFeed(chunk, rate);
+    return;
   }
   subPcmChunks.push(chunk);
   subPcmLength += chunk.length;
@@ -2942,6 +3130,7 @@ async function toggleSubtitles(mode = 'subtitle') {
   setSubMode(mode);
   srvFallback = false; // a fresh start tries the server again
   srvReset();
+  tinyRestartSession();
   if (!currentChannel || video.paused) {
     setStatus(S('subtitleNoChannel'), true);
     return;
