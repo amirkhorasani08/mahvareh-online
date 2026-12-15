@@ -77,7 +77,7 @@ function makeEl(tag = 'div') {
     },
     // Native-HLS capable (Android Chrome / recent desktop Chrome /
     // iOS): no-CORS rows are VISIBLE and attempted natively, so the
-    // fas count is the full 470. Sections below flip this per case.
+    // fas count is the full 524. Sections below flip this per case.
     canPlayType(t) { return String(t).includes('mpegurl') ? 'maybe' : ''; },
     requestFullscreen() { return Promise.resolve(); },
   };
@@ -182,7 +182,7 @@ await waitFor(() => listEl.children.length === 100, 30000, 'fas feed list to ren
 check('fas feed rendered (first page, 100 rows)', listEl.children.length === 100, 'got ' + listEl.children.length);
 check('skeleton gone after load', !listEl.children.some((c) => String(c.className).includes('skel-row')));
 check('empty text stays hidden with rows present', emptyEl.hidden === true);
-check('count text shows 470 (fa digits)', String(countEl.textContent).includes('۴۷۰'), JSON.stringify(countEl.textContent));
+check('count text shows 524 (fa digits)', String(countEl.textContent).includes('۵۲۴'), JSON.stringify(countEl.textContent));
 check('status cleared after load', statusEl.textContent === '', JSON.stringify(statusEl.textContent));
 check('chips rendered: fav + 194 feeds', chipsEl.children.length === 195, 'got ' + chipsEl.children.length);
 

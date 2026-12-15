@@ -249,3 +249,111 @@ https://live-aburayhan1108.telewebion.ir/ek/presstv/live/576p/index.m3u8
 https://live-aburayhan1113.telewebion.ir/ek/ifilm/live/1080p/index.m3u8
 #EXTINF:-1 tvg-logo="https://fatv.live/logo/VOAP.png" group-title="اخبار فارسی" ,صدای آمریکا (جایگزین)
 https://voaphls.wns.live/hls/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/shayanline/iptv-iran/main/assets/logos/HispanTV.ir.jpg" group-title="بین‌المللی" ,هیسپان تی‌وی
+https://live.presstv.co.uk/hls/hispantv.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/shayanline/iptv-iran/main/assets/logos/iFilm2.ir.png" group-title="بین‌المللی" ,آی‌فیلم ۲
+https://live.presstv.co.uk/hls/ifilm2_4_482/index.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/shayanline/iptv-iran/main/assets/logos/iFilmArabic.ir.png" group-title="بین‌المللی" ,آی‌فیلم عربی
+https://live.presstv.co.uk/hls/ifilmar_4_482/index.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/shayanline/iptv-iran/main/assets/logos/iFilmEnglish.ir.png" group-title="بین‌المللی" ,آی‌فیلم انگلیسی (جایگزین)
+https://live.presstv.co.uk/hls/ifilmen_4_482/index.m3u8
+#EXTINF:-1 tvg-logo="" group-title="بین‌المللی" ,آی‌فیلم فارسی (جایگزین ۲)
+https://live.presstv.co.uk/hls/ifilmfa_4_482/index.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/shayanline/iptv-iran/main/assets/logos/PressTV.ir.png" group-title="بین‌المللی" ,پرس تی‌وی (جایگزین ۲)
+https://live.presstv.co.uk/hls/presstv.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/shayanline/iptv-iran/main/assets/logos/PressTVFrench.ir.png" group-title="بین‌المللی" ,پرس تی‌وی فرانسه
+https://live4.presstv.ir/live/smil:presstvfr.smil/chunklist_w2004229472_b360000.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/shayanline/iptv-iran/main/assets/logos/AlAlam.ir.png" group-title="بین‌المللی" ,العالم (جایگزین ۲)
+https://live2.alalam.ir/live/Alalam/index.m3u8
+#EXTINF:-1 tvg-logo="" group-title="بین‌المللی" ,المنار
+https://edge.fastpublish.me/live/index.m3u8
+#EXTINF:-1 tvg-logo="" group-title="استانی" ,تفتان
+https://live-aburayhan1113.telewebion.ir/ek/taftan/live/1080p/index.m3u8
+#EXTINF:-1 tvg-logo="" group-title="تلوبیون" ,اکو ۲۰۲۶ - تهران (جایگزین)
+https://live-aburayhan1113.telewebion.ir/ek/eco2026tehran/live/1080p/index.m3u8
+#EXTINF:-1 tvg-logo="" group-title="تلوبیون" ,زعفران (جایگزین)
+https://live-aburayhan1113.telewebion.ir/ek/zaferan/live/1080p/index.m3u8
+#EXTINF:-1 tvg-logo="" group-title="سراسری" ,شبکه سه (جایگزین ۲)
+https://cp11.adabmedia.com/hls2/tv3.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/shayanline/iptv-iran/main/assets/logos/MohabatTV.us.png" group-title="ماهواره‌ای" ,شبکه محبت
+https://5ad386ff92705.streamlock.net/live_transcodermh/ngrp:mohabat.stream_all/playlist.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/shayanline/iptv-iran/main/assets/logos/OmidJavedan.us.png" group-title="ماهواره‌ای" ,امید جاودان
+https://livestream.5centscdn.com/pwocchurchweb1/cebac1e921182acff008ab1222f0c916.sdp/playlist.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/shayanline/iptv-iran/main/assets/logos/ImamHusseinTV6.iq.png" group-title="ماهواره‌ای" ,امام حسین ۶
+https://live.imamhossaintv.com/live/ih6.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/shayanline/iptv-iran/main/assets/logos/ImamHusseinTV1.iq.png" group-title="ماهواره‌ای" ,امام حسین ۱ (جایگزین)
+https://live.imamhossaintv.com/live/ih1.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/shayanline/iptv-iran/main/assets/logos/ParsTV.us.png" group-title="ماهواره‌ای" ,پارس (جایگزین)
+https://livestream.5centscdn.com/parstvtvweb1/e8ac8f595b3003ea3d22178c05c67593.sdp/playlist.m3u8
+#EXTINF:-1 tvg-logo="" group-title="اخبار فارسی" ,بی‌بی‌سی فارسی (جایگزین)
+https://vs-hls-pushb-ww-live.akamaized.net/x=4/i=urn:bbc:pips:service:bbc_persian_tv/pc_hd_abr_v2.m3u8
+#EXTINF:-1 tvg-logo="" group-title="اخبار فارسی" ,صدای آمریکا (جایگزین ۲)
+https://voa-ingest.akamaized.net/hls/live/2033876/tvmc07/playlist_1080.m3u8
+#EXTINF:-1 tvg-logo="" group-title="اخبار فارسی" ,رادیو فردا TV (جایگزین)
+https://rfe-ingest.akamaized.net/hls/live/2035292/axia21/playlist.m3u8
+#EXTINF:-1 tvg-logo="https://gemlive.tv/wp-content/uploads/2024/01/final-logo.png" group-title="شبکه های جم" ,جم تیوی (جایگزین)
+https://gemtv.circle7stream.com/gem/fcce47a8559e30755582c396ce7fce9e.sdp/playlist.m3u8
+#EXTINF:-1 tvg-logo="" group-title="افغانستان" ,۱ تی‌وی افغانستان
+https://hrt-stream.movie.af/live/smil:1tv.smil/playlist.m3u8
+#EXTINF:-1 tvg-logo="" group-title="افغانستان" ,پیام افغان
+https://g5nl6xx5lpq6-hls-live.5centscdn.com/live1234/2621b29e501b445fabf227b086123b70.sdp/playlist.m3u8
+#EXTINF:-1 tvg-logo="" group-title="افغانستان" ,طلوع‌نیوز
+https://hrt-stream.movie.af/live/smil:tolonewstv.smil/playlist.m3u8
+#EXTINF:-1 tvg-logo="" group-title="افغانستان" ,طلوع (جایگزین)
+https://hrt-stream.movie.af/live/smil:tolotv.smil/playlist.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219534.jpg" group-title="سرگرمی" ,فان پلاس
+https://cp13.adabmedia.com/hls/funplus/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219648.png" group-title="سرگرمی" ,موزیک ۲۴
+https://cp13.adabmedia.com/hls/MusicVideo24/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219677.png" group-title="سرگرمی" ,راوی تی‌وی
+https://cp13.adabmedia.com/hls/ravitv/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219587.png" group-title="سرگرمی" ,خاطره
+https://cp13.adabmedia.com/hls/khatereh/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219548.png" group-title="شبکه های جم" ,جم فود ۲
+https://cp13.adabmedia.com/hls/gmfood2/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219471.jpg" group-title="سرگرمی" ,یور تایم
+https://cp13.adabmedia.com/hls/ytime/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219634.png" group-title="سرگرمی" ,اس‌ال ۲
+https://cp13.adabmedia.com/hls/sl2/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219647.jpg" group-title="سرگرمی" ,ام‌تی‌سی
+https://cp13.adabmedia.com/hls/mtc/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219436.png" group-title="سرگرمی" ,اف‌ایکس موویز
+https://cp13.adabmedia.com/hls/fx1/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219437.png" group-title="سرگرمی" ,اف‌ایکس کارتون
+https://cp13.adabmedia.com/hls/fx2/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219464.png" group-title="سرگرمی" ,فور یو فمیلی
+https://cp13.adabmedia.com/hls/4utv/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219559.png" group-title="شبکه های جم" ,جم سریس (جایگزین)
+https://cp13.adabmedia.com/hls/live1/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219539.png" group-title="شبکه های جم" ,جم بالیوود (جایگزین)
+https://cp13.adabmedia.com/hls/live2/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219548.png" group-title="شبکه های جم" ,جم فود (جایگزین)
+https://cp13.adabmedia.com/hls/gmfood/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219562.png" group-title="شبکه های جم" ,جم تیوی (جایگزین ۲)
+https://cp13.adabmedia.com/hls/live4/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219543.png" group-title="شبکه های جم" ,جم دراما (جایگزین)
+https://cp13.adabmedia.com/hls/drama/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219540.png" group-title="شبکه های جم" ,جم کلاسیک (جایگزین)
+https://cp13.adabmedia.com/hls/gmcl/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219550.png" group-title="شبکه های جم" ,جم کیدز (جایگزین)
+https://cp13.adabmedia.com/hls/gmkid/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219549.png" group-title="شبکه های جم" ,جم جونیور (جایگزین)
+https://cp13.adabmedia.com/hls/gmjun/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219541.png" group-title="شبکه های جم" ,جم کمدی (جایگزین)
+https://cp13.adabmedia.com/hls/gmcm/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219545.png" group-title="شبکه های جم" ,جم اینترتیمنت (جایگزین)
+https://cp13.adabmedia.com/hls/gment/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219684.png" group-title="سرگرمی" ,روبیکس (جایگزین)
+https://cp13.adabmedia.com/hls/RUB/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219679.png" group-title="سرگرمی" ,ریور (جایگزین)
+https://cp13.adabmedia.com/hls/RIV/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219438.jpg" group-title="سرگرمی" ,اکران مووی (جایگزین)
+https://cp13.adabmedia.com/hls/ekranm/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1722612066740.png" group-title="سرگرمی" ,تونل زمان (جایگزین)
+https://cp13.adabmedia.com/hls/TunnelZaman/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219640.png" group-title="ماهواره‌ای" ,MBC Persia (جایگزین)
+https://cp13.adabmedia.com/hls/mbpersia/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219453.jpg" group-title="ماهواره‌ای" ,PMC (جایگزین)
+https://cp13.adabmedia.com/hls/pm30/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219477.png" group-title="ماهواره‌ای" ,رادیو جوان TV (جایگزین)
+https://cp13.adabmedia.com/hls/rjavan/stream.m3u8

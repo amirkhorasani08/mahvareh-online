@@ -203,14 +203,14 @@ check('fas feed rendered (first page, 60 tiles)', gridEl.children.length === 60,
 check('skeleton gone after load', !gridEl.children.some((c) => String(c.children[0].className).includes('skel-tile')));
 check('empty text stays hidden with tiles present', emptyEl.hidden === true);
 // The TV sandbox has no native HLS (canPlayType ''), so the no-CORS
-// filter applies — 132 no-CORS rows are hidden (abntv GEM family,
+// filter applies — 166 no-CORS rows are hidden (abntv GEM family,
 // cp12.adabmedia.com, piraxy.tamashaland.com, Iran International
 // alternates, Telewebion Aburayhan alternates added 2026-12-11; the
-// VOA alternate has CORS * so it stays visible): 470 - 132 = 338 (2026-12-14: 9 fas rows on hosts that gained CORS).
-// A TV browser WITH native HLS shows all 470 and attempts them
+// VOA alternate has CORS * so it stays visible): 524 - 166 = 358 (2026-12-14 deep search +54 rows, 34 native-only).
+// A TV browser WITH native HLS shows all 524 and attempts them
 // natively (watchdog below); Android phones do the same since
 // 2026-12-12.
-check('count text shows 338 (470 minus 132 no-CORS rows)', String(countEl.textContent).includes('۳۳۸'), JSON.stringify(countEl.textContent));
+check('count text shows 358 (524 minus 166 no-CORS rows)', String(countEl.textContent).includes('۳۵۸'), JSON.stringify(countEl.textContent));
 check('status cleared after load', statusEl.textContent === '', JSON.stringify(statusEl.textContent));
 check('chips rendered: fav + 194 feeds', chipsEl.children.length === 195, 'got ' + chipsEl.children.length);
 check('cols is 6 at 1920px wide', ev('cols') === 6, 'got ' + ev('cols'));
