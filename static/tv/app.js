@@ -767,6 +767,28 @@ function onKey(e) {
   lastKey = k;
   lastKeyAt = now;
   lastKeyType = type;
+  // Typing in the search field (TV on-screen keyboard or a real
+  // keyboard): letters, digits and Backspace belong to the field.
+  // Before this, Backspace cleared the whole search and 1-9 jumped to
+  // feed chips, so on a TV the field never matched what was typed.
+  // Enter/Done searches at once and hands focus back to the D-pad;
+  // Back/Escape just closes the keyboard; Down leaves the field.
+  if (searchInput && typeof document !== 'undefined' && document.activeElement === searchInput) {
+    if (k === 'Enter' || k === 'NumpadEnter') {
+      if (searchTimer) { clearTimeout(searchTimer); searchTimer = null; }
+      runSearch(searchInput.value);
+      try { searchInput.blur(); } catch (err) { /* stub */ }
+      if (e.preventDefault) e.preventDefault();
+    } else if (k === 'Escape' || k === 'BrowserBack') {
+      try { searchInput.blur(); } catch (err) { /* stub */ }
+      if (e.preventDefault) e.preventDefault();
+    } else if (k === 'ArrowDown') {
+      try { searchInput.blur(); } catch (err) { /* stub */ }
+      moveFocus('down');
+      if (e.preventDefault) e.preventDefault();
+    }
+    return;
+  }
   // Open language menu captures the remote: up/down walk the
   // options, Enter applies, Back/Escape closes unchanged. Number
   // keys and grid navigation must not leak through the overlay.
@@ -2361,7 +2383,19 @@ async function runSearch(q) {
   // Only re-render when the grid is empty (skeleton replaces the
   // empty text); with tiles on screen they stay until results land.
   if (channels.length === 0) renderGrid();
-  const results = await searchAllClient(query);
+  // Show matches as each feed arrives: on a slow TV connection the
+  // last feeds can take many seconds, and waiting for all of them
+  // left the old list on screen as if search did nothing.
+  let shown = 0;
+  const results = await searchAllClient(query, {
+    onProgress: (partial) => {
+      if (seq !== searchSeq || partial.length === 0 || partial.length === shown) return;
+      shown = partial.length;
+      channels = partial;
+      feedTotal = partial.length;
+      renderGrid();
+    },
+  });
   if (seq !== searchSeq) return; // a newer search superseded this one
   channels = results;
   feedTotal = results.length;
